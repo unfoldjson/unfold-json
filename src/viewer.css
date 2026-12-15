@@ -90,6 +90,7 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+#unfold-json-root [data-role="match-count"]:not(:empty) { margin-inline: 8px; }
 #unfold-json-root [data-role="match-count"]:empty { position: absolute; }
 #unfold-json-root [data-role="viewport"], #unfold-json-root [data-role="raw"] {
   flex: 1 1 auto;
