@@ -106,6 +106,7 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
   let matches = [];
   let matchIndex = 0;
   let frame = 0;
+  let renderedTreeScrollTop = 0;
 
   function button(parent, action, label, handler, disabled = false) {
     const control = element('button', parent, { content: label });
@@ -130,15 +131,22 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     render();
   });
   const copyPath = button(commands, 'copy-path', 'Copy path', () => copy('path'));
+  copyPath.title = 'Copy the path of the selected row, for example data.items[2].name';
   const copyValueButton = button(commands, 'copy-value', 'Copy value', () => copy('value'));
-  const tools = model ? registry?.get('tools') ?? [] : [];
-  const toolButtons = tools.map(tool => button(commands, tool.action, tool.label,
-    () => runAction(() => tool.run(toolContext(selected))), true));
+  copyValueButton.title = 'Copy the value of the selected row';
+  const tools = model || overCap ? registry?.get('tools') ?? [] : [];
+  const toolButtons = tools.map(tool => {
+    const control = button(commands, tool.action, tool.label,
+      () => runAction(() => tool.run(toolContext(selected))), true);
+    if (typeof tool.title === 'string') control.title = tool.title;
+    return control;
+  });
   const themeButton = button(commands, 'theme', '', () => {
     theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
     applyTheme();
     onSettingsChange?.({ theme });
   });
+  themeButton.title = 'Switch between system, light and dark theme';
   const input = element('input', find, { role: 'search' });
   input.type = 'search';
   input.placeholder = 'Search keys and values';
@@ -149,11 +157,14 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
   const next = button(find, 'search-next', '↓', () => moveMatch(1), true);
   previous.setAttribute('aria-label', 'Previous match');
   next.setAttribute('aria-label', 'Next match');
+  const treeControls = [expandButton, collapseButton, copyPath, copyValueButton, input];
 
   if (parsed?.error) {
     const { message, line, column } = parsed.error;
     element('div', root, { role: 'error', content: `Invalid JSON at line ${line}, column ${column}. ${message}` });
   } else if (overCap) {
+    find.hidden = true;
+    for (const control of [rawButton, ...treeControls, counter, previous, next]) control.hidden = true;
     const panel = element('div', root, { className: 'uj-message' });
     const size = (bytes / MIB).toFixed(1);
     const limit = maxTreeBytes(registry);
@@ -166,7 +177,8 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     const actions = element('div', panel, { className: 'uj-controls' });
     const offer = registry?.get('proOffer');
     if (offer) {
-      button(actions, 'get-pro', 'Get Pro', () => runAction(() => offer.buy()));
+      const getPro = button(actions, 'get-pro', 'Get Pro', () => runAction(() => offer.buy()));
+      getPro.classList.add('uj-primary');
       button(actions, 'enter-key', 'I have a key', () => runAction(() => offer.enterKey()));
     }
     button(actions, 'show-preview', 'Show first 1 MB as text', () => setRaw(true));
@@ -195,9 +207,7 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     raw.hidden = !show;
     viewport.hidden = show || !view;
     rawButton.textContent = show && view ? 'Pretty' : 'Raw';
-    for (const control of [expandButton, collapseButton, copyPath, copyValueButton, input]) {
-      control.disabled = show || !view;
-    }
+    for (const control of treeControls) control.disabled = show || !view;
     updateTools();
     previous.disabled = next.disabled = show || !matches.length;
     if (show && rawText === undefined) {
@@ -388,6 +398,7 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
       renderRows(rawOffsets.length, raw, rawSpacer, rawLayer, makeRawRow);
     } else if (view && !viewport.hidden) {
       renderRows(view.rowCount(), viewport, spacer, layer, makeRow);
+      renderedTreeScrollTop = viewport.scrollTop;
       updateActiveRow();
     }
   }
@@ -520,7 +531,9 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     });
   }
 
-  viewport.addEventListener('scroll', scheduleRender, { passive: true });
+  viewport.addEventListener('scroll', () => {
+    if (viewport.scrollTop !== renderedTreeScrollTop) scheduleRender();
+  }, { passive: true });
   if (virtualRaw) raw.addEventListener('scroll', scheduleRender, { passive: true });
   const resize = new win.ResizeObserver(scheduleRender);
   resize.observe(viewport);

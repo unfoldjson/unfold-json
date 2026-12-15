@@ -1,19 +1,19 @@
 #unfold-json-root {
   all: initial;
-  --bg: #fff;
-  --panel: #f3f6fb;
-  --ink: #17243b;
-  --muted: #4a5970;
-  --border: #ccd6e5;
-  --hover: #edf3fa;
-  --selection: #dae8ff;
-  --accent: #2058be;
-  --key: #234e9e;
-  --string: #176745;
-  --number: #884006;
-  --boolean: #84237a;
-  --null: #8e2e4f;
-  --error: #9c2735;
+  --bg: #f3ecda;
+  --panel: #ede3ce;
+  --ink: #19150f;
+  --muted: #6a5f4b;
+  --border: #887960;
+  --hover: #eee4cf;
+  --selection: #eddbca;
+  --accent: #ac2c12;
+  --key: var(--accent);
+  --string: #1c5a3a;
+  --number: #3036a3;
+  --boolean: #754519;
+  --null: var(--muted);
+  --error: var(--accent);
   color-scheme: light;
   display: flex;
   flex-direction: column;
@@ -27,20 +27,17 @@
 }
 #unfold-json-root.uj-page { position: fixed; inset: 0; z-index: 2147483647; }
 #unfold-json-root[data-theme="dark"] {
-  --bg: #111827;
-  --panel: #1b2537;
-  --ink: #e7eefb;
-  --muted: #a9bad4;
-  --border: #414f68;
-  --hover: #202e45;
-  --selection: #253e65;
-  --accent: #a3c5ff;
-  --key: #9cc0ff;
-  --string: #96dfb4;
-  --number: #ffc386;
-  --boolean: #f4a9ed;
-  --null: #ff9fbe;
-  --error: #ffb0bb;
+  --bg: #0d100c;
+  --panel: #171a13;
+  --ink: #e9e3d0;
+  --muted: #a39e8a;
+  --border: #797361;
+  --hover: #1d2118;
+  --selection: #32251c;
+  --accent: #ff7f55;
+  --string: #8fd9a9;
+  --number: #a9aeff;
+  --boolean: #e5ba7d;
   color-scheme: dark;
 }
 #unfold-json-root *, #unfold-json-root *::before, #unfold-json-root *::after { box-sizing: border-box; }
@@ -59,9 +56,9 @@
   border-bottom: 1px solid var(--border);
 }
 #unfold-json-root .uj-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-#unfold-json-root button, #unfold-json-root input {
-  font: inherit;
-  color: inherit;
+#unfold-json-root .uj-controls :is(button, input) {
+  font: 14px/1.45 system-ui, sans-serif;
+  color: var(--ink);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -70,16 +67,31 @@
   margin: 0;
 }
 #unfold-json-root input { width: 185px; max-width: 100%; }
+#unfold-json-root input::placeholder { color: var(--muted); opacity: 1; }
 #unfold-json-root button { cursor: pointer; }
-#unfold-json-root button:hover:not(:disabled) { background: var(--hover); border-color: var(--accent); }
-#unfold-json-root button:disabled, #unfold-json-root input:disabled { opacity: .58; cursor: default; }
-#unfold-json-root :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#unfold-json-root .uj-controls button:hover:where(:not(:disabled, .uj-primary)) {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+#unfold-json-root .uj-controls :is(button, input):disabled {
+  background: var(--panel);
+  color: var(--muted);
+  cursor: default;
+}
+#unfold-json-root .uj-controls .uj-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+#unfold-json-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#unfold-json-root [data-role="viewport"]:focus-visible { outline-offset: -2px; }
 #unfold-json-root [data-role="match-count"], #unfold-json-root [data-role="status"] {
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-#unfold-json-root [data-role="match-count"] { min-width: 58px; text-align: center; }
+#unfold-json-root [data-role="match-count"]:not(:empty) { margin-inline: 8px; }
+#unfold-json-root [data-role="match-count"]:empty { position: absolute; }
 #unfold-json-root [data-role="viewport"], #unfold-json-root [data-role="raw"] {
   flex: 1 1 auto;
   min-height: 0;
@@ -120,8 +132,10 @@
   width: 20px;
   height: 20px;
   min-height: 0;
+  font: inherit;
   line-height: 20px;
   padding: 0;
+  margin: 0;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -133,7 +147,7 @@
 #unfold-json-root .uj-string-preview { overflow: hidden; }
 #unfold-json-root .uj-number { color: var(--number); }
 #unfold-json-root .uj-boolean { color: var(--boolean); }
-#unfold-json-root .uj-null { color: var(--null); }
+#unfold-json-root .uj-null { color: var(--null); font-style: italic; }
 #unfold-json-root .uj-index, #unfold-json-root .uj-summary { color: var(--muted); }
 #unfold-json-root [data-role="error"], #unfold-json-root .uj-message {
   flex: none;
