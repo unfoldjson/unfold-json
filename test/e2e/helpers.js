@@ -25,7 +25,7 @@ export async function serveFixtures(t, extra = {}) {
   const server = createServer((request, response) => {
     requests.push({
       method: request.method,
-      url: new URL(request.url, origin).href,
+      url: new URL(request.url, `http://${request.headers.host}`).href,
     });
 
     const fixture = fixtures.get(request.url);
@@ -47,7 +47,8 @@ export async function serveFixtures(t, extra = {}) {
   }));
   await listening;
   const origin = `http://127.0.0.1:${server.address().port}`;
-  return { origin, requests };
+  const localhostOrigin = `http://localhost:${server.address().port}`;
+  return { origin, localhostOrigin, requests };
 }
 
 export async function launchExtension(t) {
@@ -131,7 +132,8 @@ export function recordRequests(context, server) {
   return {
     allowFixture(url) {
       const { origin } = new URL(url);
-      assert.equal(origin, server.origin);
+      assert.ok(origin === server.origin || origin === server.localhostOrigin,
+        `expected a loopback fixture origin, got ${origin}`);
       fixtureUrls.add(url);
       fixtureOrigins.add(origin);
     },
