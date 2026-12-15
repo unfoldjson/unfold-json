@@ -1,4 +1,4 @@
-# Unfold JSON: Chrome Web Store listing (version 0.1.4)
+# Unfold JSON: Chrome Web Store listing (version 0.1.5)
 
 Draft text for the Chrome Web Store dashboard. Nothing here has been submitted.
 
@@ -38,10 +38,12 @@ WHAT YOU CAN DO
 - Work offline. Large files stay smooth because only the rows you can see are drawn.
 
 PRIVATE BY DESIGN
-Unfold JSON collects no data and makes no network requests. Your JSON is processed in memory on your device and goes nowhere. There is no tracking or analytics. The extension saves only your theme and your automatic-formatting choices in Chrome's local extension storage. The free core is open source under the MIT license: https://github.com/unfoldjson/unfold-json
+No network calls, except a one-time license check when you activate Pro, which sends only your key and a random device ID. Your JSON is processed in memory on your device and goes nowhere. There is no tracking or analytics. The extension saves only your theme and your automatic-formatting choices in Chrome's local extension storage. The free core is open source under the MIT license: https://github.com/unfoldjson/unfold-json
 
 FREE FOR FILES UP TO 20 MB
-The free version opens JSON files up to 20 MB as a tree. For a larger file it tells you the size and lets you read the first 1 MB as text. Unfold JSON Pro, for larger files, is coming soon.
+The free version opens JSON files up to 20 MB as a tree. For a larger file it tells you the size and lets you read the first 1 MB as text.
+
+Pro (one-time $24.99): opens files over 20 MB and adds CSV export. Activate in up to 3 browsers.
 
 HOW TO USE IT
 1. Open a JSON page, or a link to one.
@@ -84,7 +86,7 @@ Unfold JSON has one purpose: to display and inspect JSON documents in Chrome as 
 | `storage` | Saves the user's theme and automatic-formatting choices (all websites on or off, and the list of chosen sites) in local extension storage. Nothing is synced or sent anywhere. |
 | Optional host access (`<all_urls>`, declared as optional) | Not requested at install. Chrome asks only if the user turns on automatic formatting, either for every website or for specific sites they add, and then only for the sites chosen. It lets the extension recognize JSON pages as they open. The user can switch it off or remove sites in the extension's settings, or revoke access in Chrome. |
 
-**Remote code:** No. All code ships inside the package. There is no eval, no remote script and no network request.
+**Remote code:** No. All code ships inside the package. There is no eval and no remote script. No network calls, except a one-time license check when you activate Pro, which sends only your key and a random device ID.
 
 **Data use disclosures** (what to answer in the dashboard)
 
