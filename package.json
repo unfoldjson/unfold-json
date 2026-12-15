@@ -1,6 +1,6 @@
 {
   "name": "unfold-json",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Unfold JSON: a fast, private, open-source JSON viewer for Chrome",
   "license": "MIT",

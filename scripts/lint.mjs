@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { transform } from 'esbuild';
 
 const CSP = "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self'";
-const testOrigins = ['http://127.0.0.1/*', 'http://localhost/*'];
+const testOrigins = ['http://127.0.0.1/*', 'http://localhost/*', 'file:///*'];
 const forbiddenApi = /\b(?:fetch|eval)\s*\(|\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|\bnew\s+Function\b/;
 
 async function files(dir) {

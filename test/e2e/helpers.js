@@ -52,13 +52,18 @@ export async function serveFixtures(t, extra = {}) {
 }
 
 export async function launchExtension(t) {
+  const context = await launchExtensionContext();
+  t.after(() => context.close());
+  return context;
+}
+
+export async function launchExtensionContext(userDataDir = '') {
   const dist = resolve(repoRoot, 'dist-test');
-  const context = await chromium.launchPersistentContext('', {
+  const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
-  t.after(() => context.close());
   context.setDefaultTimeout(5000);
   context.setDefaultNavigationTimeout(10000);
   return context;

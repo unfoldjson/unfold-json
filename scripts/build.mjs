@@ -11,7 +11,7 @@ if (args.some(arg => arg !== '--test' && !arg.startsWith('--pro=')) || pro === '
 
 const outdir = test ? 'dist-test' : 'dist';
 const manifest = JSON.parse(await readFile('src/manifest.json', 'utf8'));
-if (test) manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
+if (test) manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*', 'file:///*'];
 const common = {
   bundle: true,
   minify: true,

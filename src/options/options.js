@@ -12,6 +12,15 @@ let sites = [];
 let siteRender = 0;
 let changingSites = false;
 
+const notice = document.getElementById('file-access-note');
+if (new URLSearchParams(location.search).get('notice') === 'file-access') {
+  notice.hidden = false;
+} else {
+  chrome.runtime.sendMessage({ type: 'uj-file-access-notice' }).then(requested => {
+    notice.hidden = !requested;
+  }).catch(() => {});
+}
+
 function applyTheme(value) {
   theme.value = value;
   document.documentElement.dataset.theme = value;
