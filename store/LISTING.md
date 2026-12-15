@@ -1,4 +1,4 @@
-# Unfold JSON: Chrome Web Store listing (version 0.1.5)
+# Unfold JSON: Chrome Web Store listing (version 0.1.6)
 
 Draft text for the Chrome Web Store dashboard. Nothing here has been submitted.
 
