@@ -89,6 +89,17 @@
 }
 #unfold-json-root [data-role="viewport"] { overflow-anchor: none; }
 #unfold-json-root [data-role="raw"] { padding: 12px 16px; white-space: pre; }
+#unfold-json-root [data-role="raw"][data-virtualized] {
+  flex-basis: 0;
+  padding: 0;
+  overflow-anchor: none;
+}
+#unfold-json-root [data-role="raw"] .uj-spacer { overflow-y: clip; }
+#unfold-json-root .uj-raw-line {
+  height: 20px;
+  line-height: 20px;
+  padding-inline: 16px;
+}
 #unfold-json-root .uj-spacer { position: relative; }
 #unfold-json-root .uj-layer { position: absolute; inset-inline: 0; }
 #unfold-json-root .uj-row {
@@ -130,4 +141,5 @@
   overflow-wrap: anywhere;
 }
 #unfold-json-root [data-role="error"] { color: var(--error); max-height: 30%; overflow: auto; }
+#unfold-json-root .uj-message .uj-controls { margin-top: 8px; }
 #unfold-json-root .uj-clipboard { position: fixed; inset: 0 auto auto 0; opacity: 0; pointer-events: none; }

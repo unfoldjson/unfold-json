@@ -18,13 +18,14 @@ test('registry exposes registrations by name and keeps instances independent', (
   assert.deepEqual(createRegistry().list(), []);
 });
 
-test('chooses tree through 50 MiB and opts into huge-file support above the limit', () => {
+test('chooses tree through 20 MiB and opts into huge-file support above the limit', () => {
   const registry = createRegistry();
-  assert.equal(FREE_MAX_BYTES, 50 * 1024 * 1024);
+  assert.equal(FREE_MAX_BYTES, 20 * 1024 * 1024);
   assert.equal(chooseMode(0, registry), 'tree');
   assert.equal(chooseMode(FREE_MAX_BYTES, registry), 'tree');
   registry.register('diff', {});
   assert.equal(chooseMode(FREE_MAX_BYTES + 1, registry), 'raw-too-large');
+  assert.equal(chooseMode(25 * 1024 * 1024, registry), 'raw-too-large');
   registry.register('hugeFile', {});
   assert.equal(chooseMode(FREE_MAX_BYTES + 1, registry), 'pro-huge');
   assert.equal(chooseMode(FREE_MAX_BYTES, registry), 'tree');

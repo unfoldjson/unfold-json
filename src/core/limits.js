@@ -1,4 +1,4 @@
-export const FREE_MAX_BYTES = 50 * 1024 * 1024;
+export const FREE_MAX_BYTES = 20 * 1024 * 1024;
 
 export function chooseMode(byteLength, registry) {
   if (byteLength <= FREE_MAX_BYTES) return 'tree';

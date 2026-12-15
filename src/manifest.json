@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unfold JSON",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "View, search, and copy JSON in a fast, collapsible tree that works offline.",
   "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["<all_urls>"],
