@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { transform } from 'esbuild';
 
 const CSP = "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self'";
-const LOCALHOST = 'http://127.0.0.1/*';
+const testOrigins = ['http://127.0.0.1/*', 'http://localhost/*'];
 const forbiddenApi = /\b(?:fetch|eval)\s*\(|\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|\bnew\s+Function\b/;
 
 async function files(dir) {
@@ -24,7 +24,7 @@ async function checkDist(dir, paths, test) {
   assert.deepEqual(manifest.optional_host_permissions, ['<all_urls>']);
   assert.equal(manifest.content_security_policy.extension_pages, CSP);
   assert.ok(!Object.hasOwn(manifest, 'content_scripts'));
-  if (test) assert.deepEqual(manifest.host_permissions, [LOCALHOST]);
+  if (test) assert.deepEqual(manifest.host_permissions, testOrigins);
   else assert.ok(!Object.hasOwn(manifest, 'host_permissions'));
 
   for (const path of paths.filter(path => /\.(?:js|html|css)$/.test(path))) {
@@ -35,7 +35,9 @@ async function checkDist(dir, paths, test) {
       ? (await transform(source, { minifyWhitespace: true, legalComments: 'none' })).code
       : source.replace(path.endsWith('.html') ? /<!--[\s\S]*?-->/g : /\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, forbiddenApi, `Forbidden API in ${path}`);
-    const checked = test ? code.replaceAll(JSON.stringify(LOCALHOST), '') : code;
+    const checked = test
+      ? testOrigins.reduce((result, origin) => result.replaceAll(JSON.stringify(origin), ''), code)
+      : code;
     assert.doesNotMatch(checked, /https?:\/\//i, `Remote URL in ${path}`);
     if (!test) assert.doesNotMatch(code, /__ujTest/, `Test hook in ${path}`);
   }

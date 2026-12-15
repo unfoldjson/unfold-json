@@ -44,7 +44,7 @@ async function openSession(t) {
 async function assertMatches(session, patterns) {
   const scripts = await session.registered();
   assert.equal(scripts.length, 1);
-  assert.deepEqual(scripts[0].matches, patterns);
+  assert.deepEqual([...scripts[0].matches].sort(), [...patterns].sort());
 }
 
 function siteRow(page, pattern) {

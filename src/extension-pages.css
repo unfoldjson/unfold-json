@@ -35,6 +35,13 @@ button, select { border: 1px solid var(--line); border-radius: 6px; padding: 4px
 .uj-options-page main { max-width: 38rem; margin: 2rem auto; padding: 0 1.25rem; }
 .uj-options-page p { color: var(--muted); margin: 0 0 1.25rem; }
 .uj-setting { display: flex; align-items: center; gap: .6rem; margin: 1.1rem 0 .4rem; }
+.uj-options-page h2 { font-size: 1.1rem; margin: 1.25rem 0 .4rem; }
+#site-form, #site-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+#site-input { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+#site-list { padding: 0; }
+#site-list li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.uj-site-name { flex: 1 1 12rem; overflow-wrap: anywhere; }
+#site-list [data-role="site-state"] { color: var(--muted); }
 .uj-local-page { display: flex; flex-direction: column; height: 100vh; }
 .uj-local-page header { display: flex; justify-content: space-between; padding: 10px 16px; }
 .uj-local-page details { padding: 8px 16px; border-block: 1px solid var(--line); }

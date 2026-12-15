@@ -1,3 +1,5 @@
+import { sanitizeSites } from './core/sites.js';
+
 const SCRIPT_ID = 'unfold-json-auto';
 const origins = [__UJ_TEST__ ? 'http://127.0.0.1/*' : '<all_urls>'];
 const css = ['viewer.css'];
@@ -23,23 +25,38 @@ async function isAutoFormatEnabled() {
   return autoFormat && allowed;
 }
 
+async function hasSiteAccess(pattern) {
+  if (__UJ_TEST__ && pattern.startsWith('*://')) {
+    const httpPattern = pattern.replace('*:', 'http:');
+    if (await chrome.permissions.contains({ origins: [httpPattern] })) return true;
+  }
+  return chrome.permissions.contains({ origins: [pattern] });
+}
+
 async function synchronize() {
-  const enabled = await isAutoFormatEnabled();
+  const [{ autoFormat, autoSites }, allowed] = await Promise.all([
+    chrome.storage.local.get({ autoFormat: false, autoSites: [] }),
+    chrome.permissions.contains({ origins }),
+  ]);
+  const enabled = autoFormat && allowed;
+  const sites = enabled ? [] : sanitizeSites(autoSites);
+  const access = await Promise.all(sites.map(hasSiteAccess));
+  const matches = enabled ? origins : sites.filter((_, index) => access[index]);
   const [registered] = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
-  if (!enabled) {
+  if (!matches.length) {
     if (registered) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
-    await chrome.storage.local.set({ autoFormat: false });
   } else if (!registered) {
     await chrome.scripting.registerContentScripts([{
       id: SCRIPT_ID,
       js: ['content-auto.js'],
-      matches: origins,
+      matches,
       runAt: 'document_idle',
       persistAcrossSessions: true,
     }]);
-  } else if (registered.matches?.join() !== origins.join()) {
-    await chrome.scripting.updateContentScripts([{ id: SCRIPT_ID, matches: origins }]);
+  } else if (registered.matches?.slice().sort().join() !== matches.slice().sort().join()) {
+    await chrome.scripting.updateContentScripts([{ id: SCRIPT_ID, matches }]);
   }
+  if (autoFormat && !enabled) await chrome.storage.local.set({ autoFormat: false });
   return enabled;
 }
 
@@ -68,6 +85,24 @@ function setAutoFormat(enabled) {
   });
 }
 
+function setAutoSites(patterns) {
+  return queue(async () => {
+    const sites = sanitizeSites(patterns);
+    const previous = __UJ_TEST__ ? null : await chrome.storage.local.get({ autoFormat: false, autoSites: [] });
+    await chrome.storage.local.set({ autoSites: sites });
+    if (!__UJ_TEST__) {
+      const { autoFormat, autoSites } = previous;
+      if (!autoFormat) {
+        for (const pattern of sanitizeSites(autoSites)) {
+          if (!sites.includes(pattern)) await chrome.permissions.remove({ origins: [pattern] }).catch(() => {});
+        }
+      }
+    }
+    await synchronize();
+    return sites;
+  });
+}
+
 function syncRegistration() {
   queue(synchronize);
 }
@@ -75,6 +110,10 @@ function syncRegistration() {
 chrome.runtime.onInstalled.addListener(syncRegistration);
 chrome.runtime.onStartup.addListener(syncRegistration);
 chrome.permissions.onRemoved.addListener(syncRegistration);
+chrome.permissions.onAdded.addListener(syncRegistration);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.autoSites) syncRegistration();
+});
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === 'uj-insert-css' && sender.tab?.id !== undefined && sender.frameId === 0) {
@@ -86,6 +125,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === 'uj-auto-format') {
     setAutoFormat(message.enabled === true)
       .then(enabled => respond({ enabled }), error => respond({ error: error.message }));
+    return true;
+  }
+  if (message?.type === 'uj-auto-sites') {
+    setAutoSites(message.sites)
+      .then(sites => respond({ sites }), error => respond({ error: error.message }));
     return true;
   }
 });
@@ -101,5 +145,10 @@ if (__UJ_TEST__) {
     },
     disableAutoFormat: () => setAutoFormat(false),
     isAutoFormatEnabled,
+    setAutoSites,
+    async getAutoSites() {
+      const { autoSites } = await chrome.storage.local.get({ autoSites: [] });
+      return autoSites;
+    },
   };
 }

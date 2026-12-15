@@ -32,7 +32,9 @@ Unfold JSON collects no data and makes no network requests. JSON from a tab, a p
 | `activeTab` | Lets Unfold JSON inspect the current tab after you click its toolbar icon. |
 | `scripting` | Lets the extension insert its viewer and styles into a JSON page and register the optional automatic formatter. |
 | `storage` | Saves your theme and automatic-formatting preference on this device. |
-| Optional `<all_urls>` access | Requested only if you turn on **Format JSON pages automatically**, so the extension can recognize JSON pages as they open. Turning the setting off or revoking access in Chrome removes it. |
+| Optional website access | **Format JSON pages on every website** asks Chrome for `<all_urls>` access so the extension can recognize JSON pages as they open. Turning the setting off or revoking access in Chrome removes it. |
+
+To format JSON automatically on specific sites, add them under **Or only on sites you choose** in settings. Chrome asks for access to only those sites. Each entry applies to every port, and `*.example.com` includes subdomains.
 
 ## Install from source
 

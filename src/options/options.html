@@ -10,8 +10,18 @@
 <body class="uj-options-page">
   <main>
     <h1>Unfold JSON settings</h1>
-    <label class="uj-setting"><input type="checkbox" id="auto-format" disabled> Format JSON pages automatically</label>
+    <label class="uj-setting"><input type="checkbox" id="auto-format" disabled> Format JSON pages on every website</label>
     <p>Chrome asks for access to websites so Unfold JSON can recognize JSON as pages open.</p>
+    <section aria-labelledby="sites-heading">
+      <h2 id="sites-heading">Or only on sites you choose</h2>
+      <p>A site applies to every port. Use <code>*.example.com</code> to include subdomains.
+        Chrome asks for access to only those sites.</p>
+      <form id="site-form">
+        <input id="site-input" type="text" autocomplete="off" spellcheck="false" aria-label="Website" disabled>
+        <button type="submit" id="site-add" disabled>Add site</button>
+      </form>
+      <ul id="site-list"></ul>
+    </section>
     <label class="uj-setting" for="theme">Theme
       <select id="theme" disabled>
         <option value="system">System</option>
