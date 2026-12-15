@@ -3,15 +3,83 @@ import { sanitizeSites } from './core/sites.js';
 const SCRIPT_ID = 'unfold-json-auto';
 const origins = [__UJ_TEST__ ? 'http://127.0.0.1/*' : '<all_urls>'];
 const css = ['viewer.css'];
+const optionsUrl = chrome.runtime.getURL('options.html');
+const noticeUrl = optionsUrl + '?notice=file-access';
+const actionTitle = chrome.runtime.getManifest().action.default_title;
+const fileAccessTitle = 'Unfold JSON: turn on "Allow access to file URLs" to format local files';
+const actionClicks = new Map();
+let openingNotice;
+let pendingNotice = false;
 
 async function injectIntoTab(tabId) {
   const target = { tabId };
   await chrome.scripting.executeScript({ target, files: ['content.js'] });
 }
 
-chrome.action.onClicked.addListener(tab => {
-  if (tab.id !== undefined) injectIntoTab(tab.id).catch(report);
+async function openFileAccessNotice() {
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+  const settings = contexts.find(context => context.documentUrl?.split(/[?#]/, 1)[0] === optionsUrl);
+  if (settings) {
+    pendingNotice = false;
+    await chrome.tabs.update(settings.tabId, {
+      active: true,
+      ...(settings.documentUrl === noticeUrl ? {} : { url: noticeUrl }),
+    });
+    await chrome.windows.update(settings.windowId, { focused: true });
+    return;
+  }
+  // Chrome opens the manifest's options URL. The new page claims the notice on load.
+  pendingNotice = true;
+  try {
+    await chrome.runtime.openOptionsPage();
+  } catch (error) {
+    pendingNotice = false;
+    throw error;
+  }
+}
+
+async function handleActionClick({ id: tabId, url }) {
+  if (tabId === undefined) return;
+  const click = {};
+  actionClicks.set(tabId, click);
+  try {
+    try {
+      await injectIntoTab(tabId);
+    } catch (error) {
+      report(error);
+      const fileAccess = await chrome.extension.isAllowedFileSchemeAccess().catch(() => undefined);
+      if (fileAccess !== false
+          || (url && !url.startsWith('file://'))
+          || actionClicks.get(tabId) !== click) return;
+
+      await Promise.all([
+        chrome.action.setBadgeText({ tabId, text: '!' }),
+        chrome.action.setBadgeBackgroundColor({ tabId, color: '#b92f12' }),
+        chrome.action.setBadgeTextColor?.({ tabId, color: '#f3ecda' }),
+        chrome.action.setTitle({ tabId, title: fileAccessTitle }),
+      ]);
+      if (actionClicks.get(tabId) !== click) return;
+      openingNotice ??= openFileAccessNotice().finally(() => { openingNotice = undefined; });
+      await openingNotice;
+      return;
+    }
+
+    if (actionClicks.get(tabId) !== click) return;
+    await Promise.all([
+      chrome.action.setBadgeText({ tabId, text: '' }),
+      chrome.action.setTitle({ tabId, title: actionTitle }),
+    ]);
+  } finally {
+    if (actionClicks.get(tabId) === click) actionClicks.delete(tabId);
+  }
+}
+
+chrome.action.onClicked.addListener(tab => handleActionClick(tab).catch(report));
+// Chrome resets per-tab action state on navigation and close. Drop stale clicks too.
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === 'loading') actionClicks.delete(tabId);
 });
+chrome.tabs.onRemoved.addListener(tabId => actionClicks.delete(tabId));
 
 function report(error) {
   console.warn('Unfold JSON:', error.message);
@@ -121,7 +189,12 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       .then(() => respond(true), () => respond(false));
     return true;
   }
-  if (sender.url !== chrome.runtime.getURL('options.html')) return;
+  if (sender.url !== optionsUrl && sender.url !== noticeUrl) return;
+  if (message?.type === 'uj-file-access-notice') {
+    respond(pendingNotice);
+    pendingNotice = false;
+    return;
+  }
   if (message?.type === 'uj-auto-format') {
     setAutoFormat(message.enabled === true)
       .then(enabled => respond({ enabled }), error => respond({ error: error.message }));
@@ -137,6 +210,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 if (__UJ_TEST__) {
   globalThis.__ujTest = {
     injectIntoTab,
+    async clickAction(tabId) {
+      await handleActionClick(await chrome.tabs.get(tabId)).catch(report);
+    },
     async enableAutoFormat() {
       if (!(await chrome.permissions.contains({ origins })) && !(await chrome.permissions.request({ origins }))) {
         return false;

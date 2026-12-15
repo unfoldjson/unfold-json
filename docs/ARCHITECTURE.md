@@ -11,6 +11,8 @@
 
 The options page stores chosen site patterns in `autoSites` and requests optional host access for each site. The service worker gives all-websites mode precedence when it has permission. Otherwise, it registers the automatic formatter for saved patterns with access, and refreshes the registration as permissions or the saved list change.
 
+If toolbar injection fails on a file tab or a tab whose URL Chrome hides, the service worker checks file URL access. When access is off, it marks that tab's toolbar action and opens or focuses settings with instructions to enable access and reload the file.
+
 ## Size limits and Pro seam
 
 The free viewer builds a tree for input up to 20 MiB measured in UTF-8 bytes. Larger inputs open a size-limit screen with an optional virtualized preview of up to 1,048,576 UTF-16 code units.
