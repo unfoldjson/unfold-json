@@ -8,3 +8,6 @@ import './detect.test.js';
 import './features.test.js';
 import './limits-20mb.test.js';
 import './sites.test.js';
+import './robust-detect.test.js';
+import './robust-parse.test.js';
+import './robust-source-model.test.js';
