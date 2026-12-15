@@ -4,7 +4,6 @@ const css = ['viewer.css'];
 
 async function injectIntoTab(tabId) {
   const target = { tabId };
-  await chrome.scripting.insertCSS({ target, files: css });
   await chrome.scripting.executeScript({ target, files: ['content.js'] });
 }
 

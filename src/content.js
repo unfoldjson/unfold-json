@@ -30,13 +30,18 @@ async function run() {
   globalThis.unfoldJsonMounting = true;
   try {
     const settings = await chrome.storage.local.get({ theme: 'system' });
-    if (__UJ_AUTO__) {
-      const inserted = await chrome.runtime.sendMessage({ type: 'uj-insert-css' });
-      if (!inserted) return;
-    }
     const registry = createRegistry();
     installPro(registry);
+    const originalChildren = [...body.childNodes];
     body.replaceChildren();
+    let inserted;
+    try {
+      inserted = await chrome.runtime.sendMessage({ type: 'uj-insert-css' });
+    } finally {
+      if (!inserted) body.replaceChildren(...originalChildren);
+    }
+    if (!inserted) return;
+
     mountViewer(body, {
       text: bodyText,
       settings,
