@@ -15,21 +15,36 @@ export function formatPath(keys) {
 }
 
 export function copyText(model, id) {
-  const value = model.value(id);
-  if (value !== undefined) return String(value);
+  return copyValue(model, id).text;
+}
 
-  const parts = [];
+const MAX_INDENT_CHARS = 4 * 1024 * 1024;
+
+export function copyValue(model, id) {
+  const number = model.numberText?.(id);
+  if (number !== undefined) return { text: number, compact: false };
+  const value = model.value(id);
+  if (value !== undefined) return { text: String(value), compact: false };
+
   const end = model.subtreeEnd(id);
   const baseDepth = model.depth(id);
+  let indent = 0;
+  for (let node = id + 1; node < end && indent <= MAX_INDENT_CHARS; node++) {
+    const spaces = 2 * (model.depth(node) - baseDepth);
+    indent += model.childCount(node) ? 2 * spaces : spaces;
+  }
+  const compact = indent > MAX_INDENT_CHARS;
+  const parts = [];
   const stack = [];
   for (let node = id; node < end; node++) {
     const depth = model.depth(node) - baseDepth;
     if (node !== id) {
       const frame = stack.at(-1);
-      parts.push(frame.first ? '\n' : ',\n', '  '.repeat(depth));
+      if (!frame.first) parts.push(',');
+      if (!compact) parts.push('\n', '  '.repeat(depth));
       frame.first = false;
       const key = model.key(node);
-      if (typeof key === 'string') parts.push(JSON.stringify(key), ': ');
+      if (typeof key === 'string') parts.push(JSON.stringify(key), compact ? ':' : ': ');
     }
 
     const type = model.type(node);
@@ -40,13 +55,14 @@ export function copyText(model, id) {
       if (model.childCount(node)) stack.push({ node, close, first: true });
       else parts.push(close);
     } else {
-      parts.push(JSON.stringify(model.value(node)));
+      parts.push(model.numberText?.(node) ?? JSON.stringify(model.value(node)));
     }
 
     while (stack.length && model.subtreeEnd(stack.at(-1).node) === node + 1) {
       const frame = stack.pop();
-      parts.push('\n', '  '.repeat(stack.length), frame.close);
+      if (!compact) parts.push('\n', '  '.repeat(stack.length));
+      parts.push(frame.close);
     }
   }
-  return parts.join('');
+  return { text: parts.join(''), compact };
 }

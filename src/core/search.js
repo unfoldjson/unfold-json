@@ -5,8 +5,12 @@ export function search(model, query, { caseSensitive = false } = {}) {
   const result = [];
   for (let id = 0; id < model.size; id++) {
     const key = model.key(id);
-    const value = model.value(id);
-    if ((typeof key === 'string' && matches(key)) || (value !== undefined && matches(String(value)))) {
+    if (typeof key === 'string' && matches(key)) {
+      result.push(id);
+      continue;
+    }
+    const value = model.numberText?.(id) ?? model.value(id);
+    if (value !== undefined && matches(String(value))) {
       result.push(id);
     }
   }

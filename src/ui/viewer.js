@@ -1,8 +1,9 @@
-import { chooseMode, FREE_MAX_BYTES } from '../core/limits.js';
-import { buildModel, createView } from '../core/model.js';
-import { parseJson } from '../core/parse.js';
-import { copyText, formatPath, pathOf } from '../core/path.js';
+import { chooseMode, FREE_MAX_BYTES, RAW_PREVIEW_BYTES } from '../core/limits.js';
+import { createView } from '../core/model.js';
+import { parseDocument } from '../core/parse.js';
+import { copyValue, formatPath, pathOf } from '../core/path.js';
 import { search } from '../core/search.js';
+import { normalizeTheme, THEMES } from '../core/settings.js';
 import { indexRaw, safeBoundary } from './raw.js';
 
 const MIB = 1024 * 1024;
@@ -10,7 +11,7 @@ const RAW_VIRTUAL_THRESHOLD = 2 * MIB;
 const ROW_HEIGHT = 20;
 const OVERSCAN = 8;
 const MAX_SPACER_HEIGHT = 30_000_000;
-const THEMES = ['system', 'light', 'dark'];
+const STRING_PREVIEW_LENGTH = 10_000;
 
 function byteLength(text) {
   // Avoid allocating an encoded copy of the input.
@@ -27,6 +28,21 @@ function byteLength(text) {
     }
   }
   return bytes;
+}
+
+function rawPreview(text) {
+  const firstNonAscii = text.slice(0, RAW_PREVIEW_BYTES).search(/[^\x00-\x7f]/);
+  if (firstNonAscii === -1) return text.slice(0, RAW_PREVIEW_BYTES);
+  let bytes = firstNonAscii;
+  let end = firstNonAscii;
+  while (end < text.length && bytes < RAW_PREVIEW_BYTES) {
+    const code = text.codePointAt(end);
+    const size = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    if (bytes + size > RAW_PREVIEW_BYTES) break;
+    bytes += size;
+    end += size === 4 ? 2 : 1;
+  }
+  return text.slice(0, end);
 }
 
 async function writeClipboard(root, text) {
@@ -49,20 +65,20 @@ async function writeClipboard(root, text) {
   }
 }
 
-export function mountViewer(container, { text, settings, onSettingsChange, registry }) {
+export function mountViewer(container, { text, sourceBytes, settings, onSettingsChange, registry }) {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   const start = win.performance.now();
-  const bytes = byteLength(text);
+  const bytes = sourceBytes ?? byteLength(text);
   const mode = chooseMode(bytes, registry);
   const hugeFile = mode === 'pro-huge' && registry.get('hugeFile');
   if (typeof hugeFile === 'function') {
     return hugeFile(container, { text, settings, onSettingsChange });
   }
 
-  const parsed = mode === 'tree' ? parseJson(text) : null;
+  const parsed = mode === 'tree' ? parseDocument(text) : null;
   const parseEnd = win.performance.now();
-  const model = parsed?.ok ? buildModel(parsed.value) : null;
+  const model = parsed?.model;
   const view = model && createView(model, { expandDepth: 2 });
   const overCap = !parsed;
   const virtualRaw = overCap || bytes >= RAW_VIRTUAL_THRESHOLD;
@@ -82,10 +98,11 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   const toolbar = element('div', root, { className: 'uj-toolbar' });
   const commands = element('div', toolbar, { className: 'uj-controls' });
   const find = element('div', toolbar, { className: 'uj-controls' });
-  const status = element('span', toolbar, { role: 'status' });
+  const formatNote = parsed?.note ?? '';
+  const status = element('span', toolbar, { role: 'status', content: formatNote });
   status.setAttribute('role', 'status');
   const media = win.matchMedia('(prefers-color-scheme: dark)');
-  let theme = THEMES.includes(settings?.theme) ? settings.theme : 'system';
+  let theme = normalizeTheme(settings?.theme);
   let selected = 0;
   let matches = [];
   let matchIndex = 0;
@@ -109,11 +126,12 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   });
   const collapseButton = button(commands, 'collapse-all', 'Collapse all', () => {
     view.collapseAll();
+    select(0);
     viewport.scrollTop = 0;
     render();
   });
   const copyPath = button(commands, 'copy-path', 'Copy path', () => copy('path'));
-  const copyValue = button(commands, 'copy-value', 'Copy value', () => copy('value'));
+  const copyValueButton = button(commands, 'copy-value', 'Copy value', () => copy('value'));
   const themeButton = button(commands, 'theme', '', () => {
     theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
     applyTheme();
@@ -130,7 +148,7 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   previous.setAttribute('aria-label', 'Previous match');
   next.setAttribute('aria-label', 'Next match');
 
-  if (parsed && !parsed.ok) {
+  if (parsed?.error) {
     const { message, line, column } = parsed.error;
     element('div', root, { role: 'error', content: `Invalid JSON at line ${line}, column ${column}. ${message}` });
   } else if (overCap) {
@@ -147,6 +165,9 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   }
 
   const viewport = element('div', root, { role: 'viewport' });
+  viewport.tabIndex = 0;
+  viewport.setAttribute('role', 'tree');
+  viewport.setAttribute('aria-label', 'JSON tree');
   const spacer = element('div', viewport, { className: 'uj-spacer' });
   const layer = element('div', spacer, { className: 'uj-layer' });
   const raw = element(virtualRaw ? 'div' : 'pre', root, { role: 'raw' });
@@ -166,12 +187,12 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     raw.hidden = !show;
     viewport.hidden = show || !view;
     rawButton.textContent = show && view ? 'Pretty' : 'Raw';
-    for (const control of [expandButton, collapseButton, copyPath, copyValue, input]) {
+    for (const control of [expandButton, collapseButton, copyPath, copyValueButton, input]) {
       control.disabled = show || !view;
     }
     previous.disabled = next.disabled = show || !matches.length;
     if (show && rawText === undefined) {
-      rawText = overCap ? text.slice(0, safeBoundary(text, MIB)) : text;
+      rawText = overCap ? rawPreview(text) : text;
       if (virtualRaw) {
         rawOffsets = indexRaw(rawText);
         raw.dataset.virtualized = 'true';
@@ -185,10 +206,12 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   }
 
   async function copy(kind) {
+    status.textContent = formatNote;
     try {
-      const value = kind === 'path' ? formatPath(pathOf(model, selected)) : copyText(model, selected);
+      const { text: value, compact } = kind === 'path'
+        ? { text: formatPath(pathOf(model, selected)) } : copyValue(model, selected);
       await writeClipboard(root, value);
-      status.textContent = `Copied ${kind}`;
+      status.textContent = compact ? 'Copied value as compact JSON' : `Copied ${kind}`;
     } catch {
       status.textContent = `Could not copy ${kind}`;
     }
@@ -207,18 +230,25 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     const open = object ? '{' : '[';
     const close = object ? '}' : ']';
     if (closing) {
+      row.setAttribute('aria-hidden', 'true');
       element('span', row, { className: 'uj-gutter' });
       row.append(close);
       return row;
     }
 
+    row.id = `uj-tree-node-${nodeId}`;
+    row.setAttribute('role', 'treeitem');
+    row.setAttribute('aria-level', String(depth + 1));
+    row.setAttribute('aria-selected', String(nodeId === selected));
     row.dataset.path = formatPath(pathOf(model, nodeId));
     row.classList.toggle('uj-selected', nodeId === selected);
     row.classList.toggle('uj-current-match', nodeId === matches[matchIndex]);
     if (container) {
       const expanded = view.isExpanded(nodeId);
+      row.setAttribute('aria-expanded', String(expanded));
       const toggle = element('button', row, { className: 'uj-toggle', content: expanded ? '▾' : '▸' });
       toggle.type = 'button';
+      toggle.tabIndex = -1;
       toggle.disabled = model.childCount(nodeId) === 0;
       toggle.setAttribute('aria-expanded', String(expanded));
       toggle.setAttribute('aria-label', expanded ? 'Collapse' : 'Expand');
@@ -240,11 +270,20 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
       else if (!count) row.append(open + close);
       else element('span', row, { className: 'uj-summary', content: open + count + close });
     } else {
-      const value = model.value(nodeId);
-      element('span', row, {
-        className: `uj-value uj-${type}`,
-        content: type === 'string' ? JSON.stringify(value) : String(value),
-      });
+      const value = model.numberText?.(nodeId) ?? model.value(nodeId);
+      const label = element('span', row, { className: `uj-value uj-${type}` });
+      if (type !== 'string') label.textContent = String(value);
+      else if (value.length > STRING_PREVIEW_LENGTH) {
+        const preview = JSON.stringify(value.slice(0, safeBoundary(value, STRING_PREVIEW_LENGTH)));
+        label.classList.add('uj-truncated');
+        const cut = Math.min(preview.length - 1, STRING_PREVIEW_LENGTH);
+        element('span', label, {
+          className: 'uj-string-preview', content: preview.slice(0, safeBoundary(preview, cut)),
+        });
+        label.append(`…" (${value.length} characters)`);
+      } else {
+        label.textContent = JSON.stringify(value);
+      }
     }
     return row;
   }
@@ -287,14 +326,35 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
       renderRows(rawOffsets.length, raw, rawSpacer, rawLayer, makeRawRow);
     } else if (view && !viewport.hidden) {
       renderRows(view.rowCount(), viewport, spacer, layer, makeRow);
+      updateActiveRow();
     }
   }
 
+  function updateActiveRow() {
+    const active = layer.querySelector('.uj-selected');
+    if (active) viewport.setAttribute('aria-activedescendant', active.id);
+    else viewport.removeAttribute('aria-activedescendant');
+  }
+
   function select(id) {
-    layer.querySelector('.uj-selected')?.classList.remove('uj-selected');
+    const previousRow = layer.querySelector('.uj-selected');
+    previousRow?.classList.remove('uj-selected');
+    previousRow?.setAttribute('aria-selected', 'false');
     selected = id;
-    layer.querySelector(`.uj-row[data-node-id="${id}"]:not(.uj-closing)`)?.classList.add('uj-selected');
-    status.textContent = '';
+    const nextRow = layer.querySelector(`#uj-tree-node-${id}`);
+    nextRow?.classList.add('uj-selected');
+    nextRow?.setAttribute('aria-selected', 'true');
+    updateActiveRow();
+    status.textContent = formatNote;
+  }
+
+  function scrollToNode(id) {
+    const { height, scale } = geometry(view.rowCount(), viewport, spacer);
+    const top = view.indexOfNode(id) * ROW_HEIGHT;
+    const visibleTop = viewport.scrollTop * scale;
+    if (top < visibleTop || top + ROW_HEIGHT > visibleTop + height) {
+      viewport.scrollTop = Math.max(0, top - Math.floor(height / 2)) / scale;
+    }
   }
 
   function revealMatch() {
@@ -303,12 +363,7 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     if (matches.length) {
       const id = matches[matchIndex];
       view.expandTo(id);
-      const { height, scale } = geometry(view.rowCount(), viewport, spacer);
-      const top = view.indexOfNode(id) * ROW_HEIGHT;
-      const visibleTop = viewport.scrollTop * scale;
-      if (top < visibleTop || top + ROW_HEIGHT > visibleTop + height) {
-        viewport.scrollTop = Math.max(0, top - Math.floor(height / 2)) / scale;
-      }
+      scrollToNode(id);
     }
     render();
   }
@@ -319,17 +374,69 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     revealMatch();
   }
 
-  input.addEventListener('input', () => {
+  function updateSearch() {
     matches = search(model, input.value);
     matchIndex = 0;
     revealMatch();
-  });
+  }
+
+  input.addEventListener('input', updateSearch);
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
       moveMatch(event.shiftKey ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      input.value = '';
+      updateSearch();
     }
   });
+
+  function openingNode(index, step) {
+    const count = view.rowCount();
+    for (; index >= 0 && index < count; index += step) {
+      const row = view.rowAt(index);
+      if (!row.closing) return row.nodeId;
+    }
+    return selected;
+  }
+
+  viewport.addEventListener('keydown', event => {
+    let node = selected;
+    switch (event.key) {
+      case 'ArrowDown':
+        node = openingNode(view.indexOfNode(node) + 1, 1);
+        break;
+      case 'ArrowUp':
+        node = openingNode(view.indexOfNode(node) - 1, -1);
+        break;
+      case 'ArrowRight':
+        if (view.isExpanded(node)) node++;
+        else view.expand(node);
+        break;
+      case 'ArrowLeft':
+        if (view.isExpanded(node)) view.collapse(node);
+        else node = Math.max(0, model.parent(node));
+        break;
+      case 'Home':
+        node = 0;
+        break;
+      case 'End':
+        node = openingNode(view.rowCount() - 1, -1);
+        break;
+      case 'Enter':
+      case ' ':
+        view.toggle(node);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (node !== selected) select(node);
+    scrollToNode(node);
+    render();
+  });
+
   layer.addEventListener('click', event => {
     const row = event.target.closest('.uj-row:not(.uj-closing)');
     if (!row) return;
@@ -338,8 +445,8 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     if (event.target.closest('.uj-toggle')) {
       view.toggle(id);
       render();
-      layer.querySelector(`.uj-row[data-node-id="${id}"] .uj-toggle`)?.focus({ preventScroll: true });
     }
+    viewport.focus({ preventScroll: true });
   });
 
   function scheduleRender() {
