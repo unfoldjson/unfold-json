@@ -6,3 +6,5 @@ test-results/
 
 dist-test/
 release/
+scratch/
+*.zip
