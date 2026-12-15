@@ -197,21 +197,32 @@ test('custom test build with the async fake Pro module', async t => {
     const server = await serveFixtures(t, { [path]: ['text/plain', largeJson(21 * MiB)] });
     const routeHits = [];
     const unexpected = [];
-    const context = await robustLaunch(t, { dist });
+    const context = await robustLaunch(t, {
+      dist,
+      args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+    });
     const fixtureUrl = server.origin + path;
-    await context.route(/^https?:\/\//, async route => {
-      const request = route.request();
-      const url = request.url();
-      if (request.method() === 'GET') {
-        if (url === fixtureUrl || url === server.origin + '/favicon.ico') return route.continue();
-        if (url === checkout && request.isNavigationRequest()) {
+    // The initial navigation from chrome.tabs.create can precede page-level interception.
+    const cdp = await context.browser().newBrowserCDPSession();
+    cdp.on('Fetch.requestPaused', async ({ requestId, request: { url, method }, resourceType }) => {
+      if (method === 'GET') {
+        if (url === fixtureUrl || url === server.origin + '/favicon.ico') {
+          return cdp.send('Fetch.continueRequest', { requestId });
+        }
+        if (url === checkout && resourceType === 'Document') {
           routeHits.push(url);
-          return route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">Checkout fixture' });
+          return cdp.send('Fetch.fulfillRequest', {
+            requestId,
+            responseCode: 200,
+            responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+            body: Buffer.from('<link rel="icon" href="data:,">Checkout fixture').toString('base64'),
+          });
         }
       }
       unexpected.push(url);
-      await route.abort();
+      await cdp.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
     });
+    await cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
     context.on('request', request => {
       if (request.serviceWorker()) unexpected.push(request.url());
     });
@@ -234,6 +245,7 @@ test('custom test build with the async fake Pro module', async t => {
     const getPro = action(page, 'get-pro').filter({ hasText: /^Get Pro$/ });
     const [payment] = await Promise.all([context.waitForEvent('page'), getPro.click()]);
     await payment.waitForURL(checkout);
+    await payment.getByText('Checkout fixture').waitFor();
     assert.deepEqual(routeHits, [checkout]);
     assert.equal(await page.locator('html').getAttribute('data-fake-pro-offer'), 'buy');
 

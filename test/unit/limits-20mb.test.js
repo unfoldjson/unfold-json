@@ -20,6 +20,6 @@ test('one byte over 20 MiB and a 25 MiB file use the over-cap screen in free mod
 
 test('hugeFile enables Pro mode one byte above the free cap', () => {
   const registry = createRegistry();
-  registry.register('hugeFile', {});
+  registry.register('hugeFile', () => {});
   assert.equal(chooseMode(cap + 1, registry), 'pro-huge');
 });

@@ -21,7 +21,7 @@ Unfold JSON is a fast, private JSON viewer and formatter for Chrome. Open a JSON
 
 ## Free size limit
 
-The free version opens files up to 20 MB in the tree view. For a larger file it shows a message saying how big the file is, with an inactive "Get Pro" button (Unfold JSON Pro is coming soon) and an option to show the first 1 MB as text.
+The free version opens files up to 20 MB in the tree view. For a larger file it shows the file size and offers a preview of the first 1 MB as text.
 
 ## Privacy
 
@@ -70,4 +70,4 @@ The extension's DOM-free core parses JSON, builds a compact node table, and hand
 
 ## License
 
-The free core is [MIT-licensed](LICENSE). Any future Pro package will be separate and closed-source.
+The free core is [MIT-licensed](LICENSE). The Chrome Web Store build adds a separate, closed-source Pro module.

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { transform } from 'esbuild';
+import { CHECKOUT_URL_PREFIX } from '../src/core/actions.js';
 
 const CSP = "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self'";
 const testOrigins = ['http://127.0.0.1/*', 'http://localhost/*', 'file:///*'];
@@ -35,9 +36,12 @@ async function checkDist(dir, paths, test) {
       ? (await transform(source, { minifyWhitespace: true, legalComments: 'none' })).code
       : source.replace(path.endsWith('.html') ? /<!--[\s\S]*?-->/g : /\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, forbiddenApi, `Forbidden API in ${path}`);
-    const checked = test
+    let checked = test
       ? testOrigins.reduce((result, origin) => result.replaceAll(JSON.stringify(origin), ''), code)
       : code;
+    if (path === join(dir, manifest.background.service_worker)) {
+      checked = checked.replace(JSON.stringify(CHECKOUT_URL_PREFIX), '');
+    }
     assert.doesNotMatch(checked, /https?:\/\//i, `Remote URL in ${path}`);
     if (!test) assert.doesNotMatch(code, /__ujTest/, `Test hook in ${path}`);
   }

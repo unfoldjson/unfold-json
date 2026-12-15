@@ -5,11 +5,13 @@ import { resolve } from 'node:path';
 const args = process.argv.slice(2);
 const test = args.includes('--test');
 const pro = args.find(arg => arg.startsWith('--pro='));
-if (args.some(arg => arg !== '--test' && !arg.startsWith('--pro=')) || pro === '--pro=') {
-  throw new Error('Usage: node scripts/build.mjs [--test] [--pro=<path>]');
+const output = args.find(arg => arg.startsWith('--outdir='));
+if (args.some(arg => arg !== '--test' && !arg.startsWith('--pro=') && !arg.startsWith('--outdir='))
+    || pro === '--pro=' || output === '--outdir=') {
+  throw new Error('Usage: node scripts/build.mjs [--test] [--pro=<path>] [--outdir=<path>]');
 }
 
-const outdir = test ? 'dist-test' : 'dist';
+const outdir = output ? output.slice('--outdir='.length) : test ? 'dist-test' : 'dist';
 const manifest = JSON.parse(await readFile('src/manifest.json', 'utf8'));
 if (test) manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*', 'file:///*'];
 const common = {
@@ -21,7 +23,7 @@ const common = {
   define: { __UJ_TEST__: String(test) },
 };
 
-await rm(outdir, { recursive: true, force: true });
+if (!output) await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
 await Promise.all([
   build({

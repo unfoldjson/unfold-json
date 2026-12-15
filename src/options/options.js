@@ -1,5 +1,6 @@
 import { MAX_SITES, normalizeSite, sanitizeSites } from '../core/sites.js';
 import { normalizeTheme } from '../core/settings.js';
+import { mountProSettings } from '@unfold/pro';
 
 const autoFormat = document.getElementById('auto-format');
 const theme = document.getElementById('theme');
@@ -167,3 +168,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 await Promise.all([refresh(), renderSites()]);
 autoFormat.disabled = theme.disabled = false;
+mountProSettings(document.getElementById('pro-settings'));

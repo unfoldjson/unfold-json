@@ -10,15 +10,21 @@ const paste = document.getElementById('paste');
 const fileInput = document.getElementById('file');
 const status = document.getElementById('file-status');
 const registry = createRegistry();
-installPro(registry);
-
-const settings = await chrome.storage.local.get({ theme: 'system' });
-settings.theme = normalizeTheme(settings.theme);
-document.documentElement.dataset.theme = settings.theme;
+const ready = initialize();
 let controller;
 let request = 0;
 
-function show(text, sourceBytes) {
+async function initialize() {
+  const [, settings] = await Promise.all([
+    installPro(registry, { surface: 'local' }),
+    chrome.storage.local.get({ theme: 'system' }),
+  ]);
+  settings.theme = normalizeTheme(settings.theme);
+  document.documentElement.dataset.theme = settings.theme;
+  return settings;
+}
+
+function show(text, settings, sourceBytes) {
   status.hidden = true;
   source.open = false;
   controller?.destroy();
@@ -35,10 +41,12 @@ function show(text, sourceBytes) {
   });
 }
 
-document.getElementById('paste-form').addEventListener('submit', event => {
+document.getElementById('paste-form').addEventListener('submit', async event => {
   event.preventDefault();
-  request++;
-  show(paste.value);
+  const current = ++request;
+  const text = paste.value;
+  const settings = await ready;
+  if (current === request) show(text, settings);
 });
 
 fileInput.addEventListener('change', async () => {
@@ -47,11 +55,13 @@ fileInput.addEventListener('change', async () => {
   fileInput.value = '';
   const current = ++request;
   try {
+    const settings = await ready;
+    if (current !== request) return;
     const overCap = chooseMode(file.size, registry) === 'raw-too-large';
     const input = overCap ? file.slice(0, RAW_PREVIEW_BYTES) : file;
     const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
     const text = decoder.decode(await input.arrayBuffer(), { stream: overCap });
-    if (current === request) show(text, file.size);
+    if (current === request) show(text, settings, file.size);
   } catch {
     if (current !== request) return;
     status.textContent = 'Could not open this file.';
