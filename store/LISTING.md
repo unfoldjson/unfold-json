@@ -14,6 +14,8 @@ Open a JSON document in Chrome and click Unfold JSON to see a searchable, collap
 
 Use the built-in local viewer to paste JSON or open a file from your device. You can follow your system theme or choose light or dark. If you want Chrome to format JSON documents as you open them, enable automatic formatting in the extension settings.
 
+The free version opens JSON files up to 20 MB in the tree view. For larger files, the viewer shows a message that Unfold JSON Pro (coming soon) opens larger files.
+
 Unfold JSON works offline, collects no data, and sends no requests. It saves your theme and automatic-formatting preference on your device.
 
 ## Single purpose
@@ -38,7 +40,7 @@ Display and inspect JSON documents in Chrome, including JSON pages, pasted JSON,
 | Data sold or transferred to third parties | No. |
 | Data used for purposes unrelated to the single purpose | No. |
 | Data used to determine creditworthiness or for lending | No. |
-| Privacy policy | Publish the repository's `PRIVACY.md` at a public URL before submitting the listing. |
+| Privacy policy | https://unfoldjson.com/privacy.html |
 
 ## Screenshots
 
