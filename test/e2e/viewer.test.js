@@ -351,9 +351,12 @@ test('10 MB JSON becomes ready quickly and stays virtualized during scrolling', 
 });
 
 test('a full viewer session sends no requests outside navigated fixtures and extension URLs', async t => {
-  const session = await openSession(t);
-  const { context, server, worker, page } = session;
+  const server = await serveFixtures(t);
+  const context = await launchExtension(t);
   const recorder = recordRequests(context, server);
+  const worker = await getServiceWorker(context);
+  const page = await context.newPage();
+  const session = { server, worker, page };
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.origin });
 
   recorder.allowFixture(server.origin + '/index.html');

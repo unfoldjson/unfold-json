@@ -100,23 +100,40 @@ export async function generateLargeFixture() {
 
 export function recordRequests(context, server) {
   const browserRequests = [];
-  const allowed = new Set();
+  const fixtureUrls = new Set();
+  const fixtureOrigins = new Set();
   const onRequest = request => browserRequests.push({
     method: request.method(),
     url: request.url(),
+    extensionWorker: request.serviceWorker()?.url().startsWith('chrome-extension://') ?? false,
   });
   context.on('request', onRequest);
 
   function assertAllowed() {
-    const disallowed = [...browserRequests, ...server.requests].filter(({ url }) =>
-      !url.startsWith('chrome-extension://') && !allowed.has(url));
-    assert.deepEqual(disallowed, [], 'observed requests outside the navigated fixtures');
+    assert.deepEqual(browserRequests.filter(({ extensionWorker }) => extensionWorker), [],
+      'observed requests from an extension service worker');
+
+    const requests = [...browserRequests, ...server.requests];
+    const nonExtensionRequests = requests.filter(({ url }) => !url.startsWith('chrome-extension://'));
+    const outsideFixtureOrigins = nonExtensionRequests.filter(({ url }) =>
+      !fixtureOrigins.has(new URL(url).origin));
+    assert.deepEqual(outsideFixtureOrigins, [], 'observed requests outside the navigated fixture origins');
+
+    const disallowed = nonExtensionRequests.filter(({ method, url }) => {
+      if (fixtureUrls.has(url)) return false;
+      // Chromium requests /favicon.ico on JSON navigation even with no extension loaded.
+      const { origin } = new URL(url);
+      return method !== 'GET' || url !== origin + '/favicon.ico';
+    });
+    assert.deepEqual(disallowed, [], 'observed unexpected requests on the navigated fixture origins');
   }
 
   return {
     allowFixture(url) {
-      assert.equal(new URL(url).origin, server.origin);
-      allowed.add(url);
+      const { origin } = new URL(url);
+      assert.equal(origin, server.origin);
+      fixtureUrls.add(url);
+      fixtureOrigins.add(origin);
     },
     assertAllowed,
   };
