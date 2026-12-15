@@ -3,7 +3,10 @@ import { buildModel, createView } from '../core/model.js';
 import { parseJson } from '../core/parse.js';
 import { copyText, formatPath, pathOf } from '../core/path.js';
 import { search } from '../core/search.js';
+import { indexRaw, safeBoundary } from './raw.js';
 
+const MIB = 1024 * 1024;
+const RAW_VIRTUAL_THRESHOLD = 2 * MIB;
 const ROW_HEIGHT = 20;
 const OVERSCAN = 8;
 const MAX_SPACER_HEIGHT = 30_000_000;
@@ -11,8 +14,10 @@ const THEMES = ['system', 'light', 'dark'];
 
 function byteLength(text) {
   // Avoid allocating an encoded copy of the input.
+  const firstNonAscii = text.search(/[^\x00-\x7f]/);
   let bytes = text.length;
-  for (let i = 0; i < text.length && bytes <= FREE_MAX_BYTES; i++) {
+  if (firstNonAscii === -1) return bytes;
+  for (let i = firstNonAscii; i < text.length; i++) {
     const code = text.charCodeAt(i);
     if (code < 0x80) continue;
     bytes += code < 0x800 ? 1 : 2;
@@ -48,7 +53,8 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   const start = win.performance.now();
-  const mode = chooseMode(byteLength(text), registry);
+  const bytes = byteLength(text);
+  const mode = chooseMode(bytes, registry);
   const hugeFile = mode === 'pro-huge' && registry.get('hugeFile');
   if (typeof hugeFile === 'function') {
     return hugeFile(container, { text, settings, onSettingsChange });
@@ -58,6 +64,8 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   const parseEnd = win.performance.now();
   const model = parsed?.ok ? buildModel(parsed.value) : null;
   const view = model && createView(model, { expandDepth: 2 });
+  const overCap = !parsed;
+  const virtualRaw = overCap || bytes >= RAW_VIRTUAL_THRESHOLD;
 
   function element(tag, parent, { className, role, content } = {}) {
     const node = doc.createElement(tag);
@@ -88,7 +96,7 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     control.type = 'button';
     control.dataset.action = action;
     control.disabled = disabled;
-    control.addEventListener('click', handler);
+    if (handler) control.addEventListener('click', handler);
     return control;
   }
 
@@ -125,15 +133,27 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   if (parsed && !parsed.ok) {
     const { message, line, column } = parsed.error;
     element('div', root, { role: 'error', content: `Invalid JSON at line ${line}, column ${column}. ${message}` });
-  } else if (!model) {
-    element('div', root, { className: 'uj-message', content: 'This file is larger than 50 MB, so it is shown as raw text.' });
+  } else if (overCap) {
+    const panel = element('div', root, { className: 'uj-message' });
+    const size = (bytes / MIB).toFixed(1);
+    const limit = FREE_MAX_BYTES / MIB;
+    element('div', panel, {
+      role: 'limit-message',
+      content: `This file is ${size} MB. Free opens files up to ${limit} MB; Unfold JSON Pro opens larger files.`,
+    });
+    const actions = element('div', panel, { className: 'uj-controls' });
+    button(actions, 'get-pro', 'Get Pro');
+    button(actions, 'show-preview', 'Show first 1 MB as text', () => setRaw(true));
   }
 
   const viewport = element('div', root, { role: 'viewport' });
   const spacer = element('div', viewport, { className: 'uj-spacer' });
   const layer = element('div', spacer, { className: 'uj-layer' });
-  const raw = element('pre', root, { role: 'raw' });
-  let rawLoaded = false;
+  const raw = element(virtualRaw ? 'div' : 'pre', root, { role: 'raw' });
+  let rawText;
+  let rawOffsets;
+  let rawSpacer;
+  let rawLayer;
 
   function applyTheme() {
     root.dataset.themeSetting = theme;
@@ -142,19 +162,26 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   }
 
   function setRaw(show) {
-    root.dataset.view = show ? 'raw' : 'tree';
+    root.dataset.view = show || !view ? 'raw' : 'tree';
     raw.hidden = !show;
-    viewport.hidden = show;
-    rawButton.textContent = show ? 'Pretty' : 'Raw';
+    viewport.hidden = show || !view;
+    rawButton.textContent = show && view ? 'Pretty' : 'Raw';
     for (const control of [expandButton, collapseButton, copyPath, copyValue, input]) {
-      control.disabled = show;
+      control.disabled = show || !view;
     }
     previous.disabled = next.disabled = show || !matches.length;
-    if (show && !rawLoaded) {
-      raw.textContent = text;
-      rawLoaded = true;
+    if (show && rawText === undefined) {
+      rawText = overCap ? text.slice(0, safeBoundary(text, MIB)) : text;
+      if (virtualRaw) {
+        rawOffsets = indexRaw(rawText);
+        raw.dataset.virtualized = 'true';
+        rawSpacer = element('div', raw, { className: 'uj-spacer' });
+        rawLayer = element('div', rawSpacer, { className: 'uj-layer' });
+      } else {
+        raw.textContent = rawText;
+      }
     }
-    if (!show) render();
+    render();
   }
 
   async function copy(kind) {
@@ -222,27 +249,45 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     return row;
   }
 
-  function geometry() {
-    const count = view.rowCount();
-    const height = viewport.clientHeight;
+  function geometry(count, scrollport, scrollSpacer) {
+    const height = scrollport.clientHeight;
     const fullHeight = count * ROW_HEIGHT;
     const scrollHeight = Math.min(fullHeight, MAX_SPACER_HEIGHT);
     const scale = fullHeight > scrollHeight ? (fullHeight - height) / (scrollHeight - height) : 1;
-    spacer.style.height = `${scrollHeight}px`;
-    return { count, height, scale };
+    scrollSpacer.style.height = `${scrollHeight}px`;
+    return { height, scale };
   }
 
-  function render() {
-    if (!view || viewport.hidden) return;
-    const { count, height, scale } = geometry();
-    const scrollTop = viewport.scrollTop;
+  function renderRows(count, scrollport, scrollSpacer, rowLayer, createRow) {
+    const { height, scale } = geometry(count, scrollport, scrollSpacer);
+    const scrollTop = scrollport.scrollTop;
     const logicalTop = scrollTop * scale;
     const start = Math.max(0, Math.floor(logicalTop / ROW_HEIGHT) - OVERSCAN);
     const end = Math.min(count, start + 300, Math.ceil((logicalTop + height) / ROW_HEIGHT) + OVERSCAN);
-    layer.style.top = `${scrollTop - logicalTop + start * ROW_HEIGHT}px`;
+    rowLayer.style.top = `${scrollTop - logicalTop + start * ROW_HEIGHT}px`;
     const rows = doc.createDocumentFragment();
-    for (let index = start; index < end; index++) rows.append(makeRow(index));
-    layer.replaceChildren(rows);
+    for (let index = start; index < end; index++) rows.append(createRow(index));
+    rowLayer.replaceChildren(rows);
+  }
+
+  function makeRawRow(index) {
+    const start = rawOffsets[index];
+    let end = rawOffsets[index + 1] ?? rawText.length;
+    if (end > start && rawText.charCodeAt(end - 1) === 10) end--;
+    if (end > start && rawText.charCodeAt(end - 1) === 13) end--;
+    const row = doc.createElement('div');
+    row.className = 'uj-raw-line';
+    row.dataset.start = start;
+    row.textContent = rawText.slice(start, end);
+    return row;
+  }
+
+  function render() {
+    if (!raw.hidden && rawOffsets) {
+      renderRows(rawOffsets.length, raw, rawSpacer, rawLayer, makeRawRow);
+    } else if (view && !viewport.hidden) {
+      renderRows(view.rowCount(), viewport, spacer, layer, makeRow);
+    }
   }
 
   function select(id) {
@@ -258,7 +303,7 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
     if (matches.length) {
       const id = matches[matchIndex];
       view.expandTo(id);
-      const { height, scale } = geometry();
+      const { height, scale } = geometry(view.rowCount(), viewport, spacer);
       const top = view.indexOfNode(id) * ROW_HEIGHT;
       const visibleTop = viewport.scrollTop * scale;
       if (top < visibleTop || top + ROW_HEIGHT > visibleTop + height) {
@@ -306,11 +351,13 @@ export function mountViewer(container, { text, settings, onSettingsChange, regis
   }
 
   viewport.addEventListener('scroll', scheduleRender, { passive: true });
+  if (virtualRaw) raw.addEventListener('scroll', scheduleRender, { passive: true });
   const resize = new win.ResizeObserver(scheduleRender);
   resize.observe(viewport);
+  if (virtualRaw) resize.observe(raw);
   media.addEventListener('change', applyTheme);
   applyTheme();
-  setRaw(!model);
+  setRaw(Boolean(parsed && !model));
   if (model) {
     root.dataset.parseMs = (parseEnd - start).toFixed(2);
     root.dataset.renderMs = (win.performance.now() - parseEnd).toFixed(2);

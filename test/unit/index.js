@@ -6,3 +6,4 @@ import './path.test.js';
 import './search.test.js';
 import './detect.test.js';
 import './features.test.js';
+import './limits-20mb.test.js';
