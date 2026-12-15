@@ -13,7 +13,21 @@ let pendingNotice = false;
 
 async function injectIntoTab(tabId) {
   const target = { tabId };
-  await chrome.scripting.executeScript({ target, files: ['content.js'] });
+  await chrome.scripting.executeScript({ target, files: ['content.js'], injectImmediately: true });
+}
+
+async function injectForClick(tabId) {
+  // Chrome can leave executeScript pending on view-source tabs and report
+  // the inner HTTP URL. Bound the click even when the scheme is hidden.
+  let timer;
+  try {
+    return await Promise.race([
+      injectIntoTab(tabId).then(() => true),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), 1000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function openFileAccessNotice() {
@@ -39,12 +53,12 @@ async function openFileAccessNotice() {
 }
 
 async function handleActionClick({ id: tabId, url }) {
-  if (tabId === undefined) return;
+  if (tabId === undefined || /^(chrome|view-source):/.test(url ?? '')) return;
   const click = {};
   actionClicks.set(tabId, click);
   try {
     try {
-      await injectIntoTab(tabId);
+      if (!await injectForClick(tabId)) return;
     } catch (error) {
       report(error);
       const fileAccess = await chrome.extension.isAllowedFileSchemeAccess().catch(() => undefined);
@@ -90,7 +104,7 @@ async function isAutoFormatEnabled() {
     chrome.storage.local.get({ autoFormat: false }),
     chrome.permissions.contains({ origins }),
   ]);
-  return autoFormat && allowed;
+  return autoFormat === true && allowed;
 }
 
 async function hasSiteAccess(pattern) {
@@ -106,7 +120,7 @@ async function synchronize() {
     chrome.storage.local.get({ autoFormat: false, autoSites: [] }),
     chrome.permissions.contains({ origins }),
   ]);
-  const enabled = autoFormat && allowed;
+  const enabled = autoFormat === true && allowed;
   const sites = enabled ? [] : sanitizeSites(autoSites);
   const access = await Promise.all(sites.map(hasSiteAccess));
   const matches = enabled ? origins : sites.filter((_, index) => access[index]);
@@ -124,7 +138,7 @@ async function synchronize() {
   } else if (registered.matches?.slice().sort().join() !== matches.slice().sort().join()) {
     await chrome.scripting.updateContentScripts([{ id: SCRIPT_ID, matches }]);
   }
-  if (autoFormat && !enabled) await chrome.storage.local.set({ autoFormat: false });
+  if (autoFormat === true && !enabled) await chrome.storage.local.set({ autoFormat: false });
   return enabled;
 }
 
@@ -160,7 +174,7 @@ function setAutoSites(patterns) {
     await chrome.storage.local.set({ autoSites: sites });
     if (!__UJ_TEST__) {
       const { autoFormat, autoSites } = previous;
-      if (!autoFormat) {
+      if (autoFormat !== true) {
         for (const pattern of sanitizeSites(autoSites)) {
           if (!sites.includes(pattern)) await chrome.permissions.remove({ origins: [pattern] }).catch(() => {});
         }
@@ -180,7 +194,7 @@ chrome.runtime.onStartup.addListener(syncRegistration);
 chrome.permissions.onRemoved.addListener(syncRegistration);
 chrome.permissions.onAdded.addListener(syncRegistration);
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.autoSites) syncRegistration();
+  if (area === 'local' && (changes.autoSites || changes.autoFormat)) syncRegistration();
 });
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

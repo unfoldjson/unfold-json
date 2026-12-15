@@ -129,6 +129,8 @@
 #unfold-json-root .uj-toggle:disabled { visibility: hidden; }
 #unfold-json-root .uj-key { color: var(--key); }
 #unfold-json-root .uj-string { color: var(--string); }
+#unfold-json-root .uj-truncated { display: inline-flex; max-width: 65%; vertical-align: top; }
+#unfold-json-root .uj-string-preview { overflow: hidden; }
 #unfold-json-root .uj-number { color: var(--number); }
 #unfold-json-root .uj-boolean { color: var(--boolean); }
 #unfold-json-root .uj-null { color: var(--null); }

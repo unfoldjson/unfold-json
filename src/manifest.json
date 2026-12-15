@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unfold JSON: JSON Viewer & Formatter",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "A fast, private JSON viewer and formatter. Fold, search and copy JSON in a collapsible tree. Works offline.",
   "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["<all_urls>"],

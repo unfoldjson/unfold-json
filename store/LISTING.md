@@ -1,4 +1,4 @@
-# Unfold JSON: Chrome Web Store listing (version 0.1.2)
+# Unfold JSON: Chrome Web Store listing (version 0.1.4)
 
 Draft text for the Chrome Web Store dashboard. Nothing here has been submitted.
 
@@ -28,7 +28,10 @@ WHAT YOU CAN DO
 - Search keys and values. A match counter and next/previous buttons take you from hit to hit, and folded branches open to show the match.
 - Copy a value, or copy its JavaScript-style path, such as order.items[1].name.
 - Switch between the formatted tree and the original text with the Raw button.
-- Find mistakes fast. Invalid JSON shows the line and column of the first problem.
+- Find mistakes fast. Invalid JSON shows the line and column of the first problem, with a plain explanation such as a trailing comma or a missing quote.
+- See your data exactly as sent. Long numbers keep every digit, keys stay in their original order, and repeated keys are all shown.
+- Open JSON Lines (one JSON record per line) and API responses that start with an anti-hijacking prefix such as )]}'.
+- Use it from the keyboard: arrow keys move through the tree, Enter folds and unfolds, and Escape clears the search.
 - Paste JSON or open a .json file from your device in the built-in local viewer.
 - Use a light, dark or system theme.
 - Format pages automatically, if you want to. Turn it on for every website, or only for the sites you choose.

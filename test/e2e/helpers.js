@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,11 +33,14 @@ export async function serveFixtures(t, extra = {}) {
       response.writeHead(404).end();
       return;
     }
-    const [contentType, body] = fixture;
+    const [contentType, body, headers] = fixture;
     response.writeHead(200, {
       'Content-Type': `${contentType}; charset=utf-8`,
       'Cache-Control': 'no-store',
-    }).end(body);
+      ...headers,
+    });
+    if (typeof body === 'function') body(response);
+    else response.end(body);
   });
   const listening = once(server, 'listening');
   server.listen(0, '127.0.0.1');
@@ -104,13 +107,14 @@ export async function generateLargeFixture() {
   return body;
 }
 
-export function recordRequests(context, server) {
+export function recordRequests(context, server, { allowBrowserPages = false } = {}) {
   const browserRequests = [];
   const fixtureUrls = new Set();
   const fixtureOrigins = new Set();
+  const localFiles = new Set();
   const onRequest = request => browserRequests.push({
     method: request.method(),
-    url: request.url(),
+    url: allowBrowserPages ? request.url().replace(/^view-source:/, '') : request.url(),
     extensionWorker: request.serviceWorker()?.url().startsWith('chrome-extension://') ?? false,
   });
   context.on('request', onRequest);
@@ -120,7 +124,10 @@ export function recordRequests(context, server) {
       'observed requests from an extension service worker');
 
     const requests = [...browserRequests, ...server.requests];
-    const nonExtensionRequests = requests.filter(({ url }) => !url.startsWith('chrome-extension://'));
+    const nonExtensionRequests = requests.filter(({ url }) =>
+      !url.startsWith('chrome-extension://')
+      && !(allowBrowserPages && /^(chrome|chrome-untrusted):\/\//.test(url))
+      && !localFiles.has(url));
     const outsideFixtureOrigins = nonExtensionRequests.filter(({ url }) =>
       !fixtureOrigins.has(new URL(url).origin));
     assert.deepEqual(outsideFixtureOrigins, [], 'observed requests outside the navigated fixture origins');
@@ -142,6 +149,110 @@ export function recordRequests(context, server) {
       fixtureUrls.add(url);
       fixtureOrigins.add(origin);
     },
+    allowLocalFile(url) {
+      assert.equal(new URL(url).protocol, 'file:');
+      localFiles.add(url);
+    },
     assertAllowed,
+  };
+}
+
+export const robustRoot = '#unfold-json-root';
+export const robustRole = (page, role) => page.locator(`${robustRoot} [data-role="${role}"]`);
+export const robustAction = (page, action) => page.locator(`${robustRoot} [data-action="${action}"]`);
+export const robustRows = page => page.locator(`${robustRoot} .uj-row:not(.uj-closing)`);
+
+export async function robustTemp(t) {
+  const parent = resolve(repoRoot, '.tmp');
+  await mkdir(parent, { recursive: true });
+  const directory = await mkdtemp(resolve(parent, 'robust-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+export async function robustLaunch(t, { dist = resolve(repoRoot, 'dist-test'), args = [], ...options } = {}) {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, ...args],
+    ...options,
+  });
+  context.setDefaultTimeout(5000);
+  context.setDefaultNavigationTimeout(15_000);
+  t.after(() => context.close());
+  return context;
+}
+
+export async function robustSession(t, fixtures, options) {
+  const server = await serveFixtures(t, fixtures);
+  const context = await robustLaunch(t, options);
+  const worker = await getServiceWorker(context);
+  const page = await context.newPage();
+  const network = recordRequests(context, server, { allowBrowserPages: true });
+  t.after(() => network.assertAllowed());
+  return {
+    server, context, worker, page, network,
+    async visit(path, tab = page) {
+      const url = server.origin + path;
+      network.allowFixture(url);
+      await tab.goto(url);
+    },
+  };
+}
+
+export async function clickAction(worker, page, tabId) {
+  const id = tabId ?? await getTabId(worker, page);
+  await worker.evaluate(targetId => globalThis.__ujTest.clickAction(targetId), id);
+}
+
+export async function viewerState(page, state) {
+  const viewer = page.locator(`${robustRoot}[data-state]`);
+  await viewer.waitFor({ state: 'attached' });
+  const actual = await viewer.getAttribute('data-state');
+  const explanation = actual === 'error' ? await robustRole(page, 'error').textContent() : undefined;
+  assert.equal(actual, state, explanation);
+  return viewer;
+}
+
+export async function paint(page) {
+  await page.bringToFront();
+  await page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export async function pasteJson(page, text) {
+  // Avoid Playwright's keyboard/clipboard transport for multi-megabyte strings.
+  await page.locator('#paste').evaluate((input, value) => {
+    input.value = value;
+    input.form.requestSubmit();
+  }, text);
+}
+
+export const inertPayloads = [
+  '<img data-uj-canary src=x onerror="window.ujCanary=1;alert(1)">',
+  '<script data-uj-canary>window.ujCanary=1;alert(1)</script>',
+  '</pre><span data-uj-canary>escaped pre</span>',
+  '<a data-uj-canary href="javascript:window.ujCanary=1">link</a>',
+  '<svg data-uj-canary onload="window.ujCanary=1;alert(1)"></svg>',
+  '${window.ujCanary=1} `template literal`',
+];
+
+export function monitorCanary(page) {
+  const dialogs = [];
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.type());
+    void dialog.dismiss();
+  });
+  return async () => {
+    await paint(page);
+    const observed = await page.evaluate(rootSelector => ({
+      canary: Object.hasOwn(window, 'ujCanary'),
+      elements: [...document.querySelectorAll('[data-uj-canary]')].map(element => element.tagName),
+      foreign: [...document.querySelectorAll(`${rootSelector} *`)]
+        .filter(element => !['DIV', 'SPAN', 'SECTION', 'BUTTON', 'INPUT', 'PRE', 'MARK', 'TEXTAREA',
+          'P', 'SMALL', 'STRONG', 'LABEL'].includes(element.tagName))
+        .map(element => element.tagName),
+    }), robustRoot);
+    assert.deepEqual({ ...observed, dialogs }, { canary: false, elements: [], foreign: [], dialogs: [] });
   };
 }

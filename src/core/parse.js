@@ -1,57 +1,75 @@
-function lineBreaks(text) {
-  return text.matchAll(/\r\n|\r|\n/g);
-}
+import { xssiPrefixEnd } from './detect.js';
+import { JsonSyntaxError, scanJson } from './json-scanner.js';
+import { buildModelFromText } from './model.js';
 
-function errorPosition(text, message) {
-  const offset = /\bat position (\d+)/.exec(message);
-  if (offset) return Math.min(Number(offset[1]), text.length);
-
-  const coordinates = /\(line (\d+) column (\d+)\)/.exec(message);
-  if (coordinates) {
-    let line = Number(coordinates[1]);
-    let start = 0;
-    for (const match of lineBreaks(text)) {
-      if (line <= 1) break;
-      start = match.index + match[0].length;
-      line--;
-    }
-    return Math.min(start + Number(coordinates[2]) - 1, text.length);
+function describeError(text, { message, position }, bom = 0) {
+  let line = 1;
+  let start = bom;
+  for (let i = bom; i < position; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 13 && text.charCodeAt(i + 1) === 10) i++;
+    else if (code !== 10 && code !== 13) continue;
+    if (i >= position) break;
+    line++;
+    start = i + 1;
   }
-
-  if (/unexpected end/i.test(message)) return text.length;
-
-  // Some V8 errors only quote the unexpected token. Find it outside strings.
-  const token = /^Unexpected token '([^']+)'/.exec(message)?.[1];
-  if (token) {
-    let inString = false;
-    for (let i = 0; i < text.length; i++) {
-      const character = text[i];
-      if (!inString && character === token[0] && text.startsWith(token, i)) return i;
-      if (inString && character === '\\') i++;
-      else if (character === '"') inString = !inString;
-    }
-  }
-  return 0;
+  return { message, position: position - bom, line, column: position - start + 1 };
 }
 
 export function parseJson(text) {
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  if (!text.trim()) {
-    return { ok: false, error: { message: 'JSON input is empty.', line: 1, column: 1, position: 0 } };
-  }
   try {
     return { ok: true, value: JSON.parse(text) };
-  } catch (error) {
-    const message = error.message;
-    const position = errorPosition(text, message);
-    let line = 1;
-    let start = 0;
-    for (const match of lineBreaks(text)) {
-      const end = match.index + match[0].length;
-      if (end > position) break;
-      line++;
-      start = end;
+  } catch (nativeError) {
+    if (!(nativeError instanceof SyntaxError)) throw nativeError;
+    try {
+      scanJson(text);
+    } catch (error) {
+      if (!(error instanceof JsonSyntaxError)) throw error;
+      return { ok: false, error: describeError(text, error) };
     }
-    return { ok: false, error: { message, position, line, column: position - start + 1 } };
+    throw nativeError;
   }
+}
+
+export function parseDocument(text) {
+  const bom = Number(text.charCodeAt(0) === 0xfeff);
+  const prefixEnd = xssiPrefixEnd(text);
+  const start = prefixEnd || bom;
+  const prefixNote = prefixEnd ? 'Removed an XSSI prefix.' : '';
+  try {
+    return { model: buildModelFromText(text, start), note: prefixNote };
+  } catch (error) {
+    if (!(error instanceof JsonSyntaxError)) throw error;
+    const fallback = parseLines(text, start, error);
+    if (fallback.model) {
+      const note = `JSON Lines · ${fallback.count} records.`;
+      return { model: fallback.model, note: prefixNote ? `${prefixNote} ${note}` : note };
+    }
+    return { error: describeError(text, fallback.error, bom) };
+  }
+}
+
+function parseLines(text, start, documentError) {
+  const records = [];
+  const lines = /[^\r\n]+/g;
+  lines.lastIndex = start;
+  for (let line; (line = lines.exec(text));) {
+    const record = line[0];
+    if (/^[ \t]*$/.test(record)) continue;
+    try {
+      scanJson(record);
+    } catch (error) {
+      if (!(error instanceof JsonSyntaxError)) throw error;
+      // Once a complete first record establishes the line format, report
+      // the malformed record rather than the beginning of the second line.
+      if (records.length && line.index >= documentError.position) {
+        return { error: new JsonSyntaxError(error.message, line.index + error.position) };
+      }
+      return { error: documentError };
+    }
+    records.push(record);
+  }
+  if (records.length < 2) return { error: documentError };
+  return { model: buildModelFromText('[' + records.join(',') + ']'), count: records.length };
 }

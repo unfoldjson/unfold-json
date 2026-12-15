@@ -4,14 +4,20 @@ import { mountViewer } from './ui/viewer.js';
 import { installPro } from '@unfold/pro';
 
 async function run() {
+  if (document.readyState === 'loading') {
+    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  }
   const { body, contentType } = document;
   if (!body || globalThis.unfoldJsonMounting || document.getElementById('unfold-json-root')) return;
   const type = contentType.toLowerCase();
-  const candidate = isJsonContentType(type) || type === 'text/plain' || !type;
+  const jsonType = isJsonContentType(type);
+  const candidate = jsonType || type === 'text/plain' || !type;
   const only = body.childNodes.length === 1 ? body.firstChild : null;
   const singleTextBody = only?.nodeType === Node.TEXT_NODE
     || (only?.nodeName === 'PRE' && [...only.childNodes].every(node => node.nodeType === Node.TEXT_NODE));
-  const bodyText = candidate ? body.textContent : '';
+  // Chrome's built-in JSON controls may be siblings of the source <pre>.
+  const pre = jsonType && [...body.children].find(child => child.nodeName === 'PRE');
+  const bodyText = candidate ? (pre || body).textContent : '';
   if (!looksLikeJsonDocument({ contentType, bodyText, singleTextBody })) {
     if (!__UJ_AUTO__ && !document.getElementById('unfold-json-note')) {
       const note = document.createElement('div');

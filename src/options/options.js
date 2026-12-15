@@ -1,4 +1,5 @@
 import { MAX_SITES, normalizeSite, sanitizeSites } from '../core/sites.js';
+import { normalizeTheme } from '../core/settings.js';
 
 const autoFormat = document.getElementById('auto-format');
 const theme = document.getElementById('theme');
@@ -22,8 +23,8 @@ if (new URLSearchParams(location.search).get('notice') === 'file-access') {
 }
 
 function applyTheme(value) {
-  theme.value = value;
-  document.documentElement.dataset.theme = value;
+  theme.value = normalizeTheme(value);
+  document.documentElement.dataset.theme = theme.value;
 }
 
 async function refresh() {
@@ -31,7 +32,7 @@ async function refresh() {
     chrome.storage.local.get({ autoFormat: false, theme: 'system' }),
     chrome.permissions.contains({ origins }),
   ]);
-  autoFormat.checked = Boolean(settings.autoFormat && allowed);
+  autoFormat.checked = settings.autoFormat === true && allowed;
   applyTheme(settings.theme);
 }
 
@@ -160,6 +161,7 @@ chrome.permissions.onRemoved.addListener(renderSites);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.theme) applyTheme(changes.theme.newValue ?? 'system');
+  if (changes.autoFormat) refresh();
   if (changes.autoSites) renderSites();
 });
 
