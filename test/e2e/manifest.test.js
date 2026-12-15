@@ -11,8 +11,8 @@ test('production manifest has the specified permissions and CSP without test hoo
   const manifest = JSON.parse(await readFile(resolve(dist, 'manifest.json'), 'utf8'));
   const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '0.1.2');
-  assert.equal(manifest.version, pkg.version);
+  assert.equal(manifest.version, '0.1.3');
+  assert.equal(pkg.version, '0.1.3');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.deepEqual(manifest.optional_host_permissions, ['<all_urls>']);
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
