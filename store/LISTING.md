@@ -1,57 +1,104 @@
-# Unfold JSON
+# Unfold JSON: Chrome Web Store listing (version 0.1.2)
 
-**Short description**
+Draft text for the Chrome Web Store dashboard. Nothing here has been submitted.
 
-View, search, and copy JSON in a fast, collapsible tree that works offline.
+## Store listing tab
 
-**Category**
+**Name** (from manifest `name`, limit 75 characters)
 
-Developer Tools
+Unfold JSON: JSON Viewer & Formatter
 
-## Long description
+**Short description** (from manifest `description`, limit 132 characters)
 
-Open a JSON document in Chrome and click Unfold JSON to see a searchable, collapsible tree. Fold nested objects and arrays, find keys or values, and copy a selected value or its JavaScript-style path. Switch to Raw to see the original text, including whitespace. If the JSON is invalid, the viewer shows the error with a line and column.
+A fast, private JSON viewer and formatter. Fold, search and copy JSON in a collapsible tree. Works offline.
 
-Use the built-in local viewer to paste JSON or open a file from your device. You can follow your system theme or choose light or dark. If you want Chrome to format JSON documents as you open them, enable automatic formatting in the extension settings.
+**Category:** Developer Tools  
+**Language:** English  
+**Homepage URL:** https://unfoldjson.com  
+**Support URL:** https://unfoldjson.com/support  
+**Privacy policy URL:** https://unfoldjson.com/privacy
 
-The free version opens JSON files up to 20 MB in the tree view. For larger files, the viewer shows a message that Unfold JSON Pro (coming soon) opens larger files.
+**Detailed description**
 
-Unfold JSON works offline, collects no data, and sends no requests. It saves your theme and automatic-formatting preference on your device.
+```text
+Unfold JSON is a fast, private JSON viewer and formatter for Chrome. Open a JSON page, click the toolbar icon, and the raw text becomes a tree you can fold, search and copy from.
 
-## Single purpose
+WHAT YOU CAN DO
+- Browse nested data. Fold or unfold any object or array, or expand or collapse everything at once. Folded branches show their size, such as {5} or [12].
+- Search keys and values. A match counter and next/previous buttons take you from hit to hit, and folded branches open to show the match.
+- Copy a value, or copy its JavaScript-style path, such as order.items[1].name.
+- Switch between the formatted tree and the original text with the Raw button.
+- Find mistakes fast. Invalid JSON shows the line and column of the first problem.
+- Paste JSON or open a .json file from your device in the built-in local viewer.
+- Use a light, dark or system theme.
+- Format pages automatically, if you want to. Turn it on for every website, or only for the sites you choose.
+- Work offline. Large files stay smooth because only the rows you can see are drawn.
 
-Display and inspect JSON documents in Chrome, including JSON pages, pasted JSON, and local JSON files.
+PRIVATE BY DESIGN
+Unfold JSON collects no data and makes no network requests. Your JSON is processed in memory on your device and goes nowhere. There is no tracking or analytics. The extension saves only your theme and your automatic-formatting choices in Chrome's local extension storage. The free core is open source under the MIT license: https://github.com/unfoldjson/unfold-json
 
-## Permission justifications
+FREE FOR FILES UP TO 20 MB
+The free version opens JSON files up to 20 MB as a tree. For a larger file it tells you the size and lets you read the first 1 MB as text. Unfold JSON Pro, for larger files, is coming soon.
+
+HOW TO USE IT
+1. Open a JSON page, or a link to one.
+2. Click the Unfold JSON icon in the toolbar.
+3. Fold, search and copy. Click Raw to see the original text.
+
+For pasted JSON or files from your device, open the extension's settings and choose "Open the local JSON viewer".
+
+To format JSON files opened from your computer (file:// addresses), turn on "Allow access to file URLs" for Unfold JSON on the chrome://extensions page.
+
+Questions or ideas: hello@unfoldjson.com or https://unfoldjson.com/support
+```
+
+## Graphic assets
+
+| Asset | File | Size |
+| --- | --- | --- |
+| Store icon | `icons/128.png` (also in the package; padded variant: `store/assets/icon-128-store.png`) | 128 × 128 |
+| Screenshot 1, tree | `store/assets/screenshot-1-tree.png` | 1280 × 800 |
+| Screenshot 2, search (dark) | `store/assets/screenshot-2-search-dark.png` | 1280 × 800 |
+| Screenshot 3, copy path | `store/assets/screenshot-3-copy-path.png` | 1280 × 800 |
+| Screenshot 4, invalid JSON | `store/assets/screenshot-4-invalid-json.png` | 1280 × 800 |
+| Screenshot 5, chosen sites | `store/assets/screenshot-5-chosen-sites.png` | 1280 × 800 |
+| Small promo tile | `store/assets/promo-small-440x280.png` | 440 × 280 |
+
+All screenshots use invented sample data and are 24-bit PNG without transparency. A marquee promo tile (1400 × 560) is optional and not made.
+
+## Privacy tab
+
+**Single purpose**
+
+Unfold JSON has one purpose: to display and inspect JSON documents in Chrome as a readable, collapsible, searchable tree. That covers JSON pages, pasted JSON and JSON files from the user's device.
+
+**Permission justifications**
 
 | Permission | Justification |
 | --- | --- |
-| `activeTab` | Inspect the current tab when the user clicks the extension icon. |
-| `scripting` | Insert the JSON viewer and its styles on supported documents and register the optional automatic formatter. |
-| `storage` | Persist the user's theme and automatic-formatting preference locally. |
-| Optional host access | Recognize JSON documents during navigation across websites if the user explicitly enables automatic formatting. |
+| `activeTab` | When the user clicks the toolbar icon, lets the extension read and format the JSON in the current tab. It grants temporary access to that tab only. |
+| `scripting` | Inserts the JSON viewer and its stylesheet into the tab the user chose, and registers the optional automatic formatter. |
+| `storage` | Saves the user's theme and automatic-formatting choices (all websites on or off, and the list of chosen sites) in local extension storage. Nothing is synced or sent anywhere. |
+| Optional host access (`<all_urls>`, declared as optional) | Not requested at install. Chrome asks only if the user turns on automatic formatting, either for every website or for specific sites they add, and then only for the sites chosen. It lets the extension recognize JSON pages as they open. The user can switch it off or remove sites in the extension's settings, or revoke access in Chrome. |
 
-## Privacy practices answers
+**Remote code:** No. All code ships inside the package. There is no eval, no remote script and no network request.
 
-| Store disclosure | Answer |
+**Data use disclosures** (what to answer in the dashboard)
+
+| Question | Answer |
 | --- | --- |
-| User data collected or transmitted | None. JSON inputs and results are processed locally. |
-| Remote code | No. All code ships with the extension. |
-| Data sold or transferred to third parties | No. |
-| Data used for purposes unrelated to the single purpose | No. |
-| Data used to determine creditworthiness or for lending | No. |
-| Privacy policy | https://unfoldjson.com/privacy.html |
+| Personally identifiable information | Not collected |
+| Health information | Not collected |
+| Financial and payment information | Not collected |
+| Authentication information | Not collected |
+| Personal communications | Not collected |
+| Location | Not collected |
+| Web history | Not collected |
+| User activity (clicks, keystrokes, monitoring) | Not collected |
+| Website content | Not collected. The extension reads the text of a JSON page or pasted file on the user's device to display it, and never transmits or stores it. |
 
-## Screenshots
+Certifications to tick: the extension does not sell or transfer user data to third parties; it does not use or transfer user data for purposes unrelated to its single purpose; it does not use or transfer user data to determine creditworthiness or for lending purposes.
 
-Capture five 1280 × 800 PNGs using sample JSON with invented data.
+## Notes for the reviewer (optional "test instructions" field)
 
-1. Light theme with nested objects and arrays, syntax colors, and a collapsed array count.
-2. Dark theme with a search match inside a nested object and the result counter visible.
-3. A selected row after copying a JavaScript-style path, with the copy confirmation visible.
-4. Raw view of invalid JSON with the line and column error visible.
-5. The local viewer with a parsed file and the paste and file controls visible.
-
-## Promo tile
-
-Create a 440 × 280 PNG with the blue brace-and-chevron icon, the name **Unfold JSON**, and a cropped sample tree on a pale background. Keep the title and icon readable at thumbnail size.
+No login is needed. Open any JSON URL, for example https://jsonplaceholder.typicode.com/users, then click the Unfold JSON toolbar icon. The tree, search box, Copy path, Copy value and Raw buttons are in the toolbar. For automatic formatting, open the extension's settings (options page) and either tick "Format JSON pages on every website" or add a site under "Or only on sites you choose".
