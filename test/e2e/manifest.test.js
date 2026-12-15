@@ -23,8 +23,8 @@ test('production manifest has the specified permissions and CSP without test hoo
   assert.doesNotMatch(background, /__ujTest/);
 });
 
-test('test manifest grants exactly the two HTTP fixture hosts', async () => {
+test('test manifest grants exactly the two HTTP fixture hosts and file URLs', async () => {
   execFileSync(process.execPath, ['scripts/build.mjs', '--test'], { cwd: repoRoot, stdio: 'inherit' });
   const manifest = JSON.parse(await readFile(resolve(repoRoot, 'dist-test/manifest.json'), 'utf8'));
-  assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
+  assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*', 'file:///*']);
 });
