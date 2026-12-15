@@ -268,7 +268,11 @@ test('10 MB JSON becomes ready quickly and stays virtualized during scrolling', 
     `expected roughly 10 MB, got ${body.byteLength} bytes`);
   const session = await openSession(t, { '/large.json': ['application/json', body] });
   const { page, worker } = session;
+  const navigationStart = performance.now();
   await openFixture(session, '/large.json', false);
+  await page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  console.log(`10 MB raw page settle: ${(performance.now() - navigationStart).toFixed(1)} ms`);
 
   const tabId = await getTabId(worker, page);
   const ready = page.locator(readySelector);
@@ -348,6 +352,23 @@ test('10 MB JSON becomes ready quickly and stays virtualized during scrolling', 
   await role(page, 'viewport').evaluate(viewport => { viewport.scrollTop = 0; });
   await treeRoot(page).waitFor();
   await measureAction('collapse-all', false);
+});
+
+test('10 MB auto-format navigation', async t => {
+  const body = await generateLargeFixture();
+  const session = await openSession(t, { '/large-auto-format.json': ['application/json', body] });
+  const { page, worker } = session;
+  await worker.evaluate(() => globalThis.__ujTest.enableAutoFormat());
+  try {
+    const start = performance.now();
+    await openFixture(session, '/large-auto-format.json', false);
+    await page.locator(readySelector).waitFor();
+    const total = performance.now() - start;
+    console.log(`10 MB auto-format goto→ready: ${total.toFixed(1)} ms`);
+    assert.ok(total < 4000, `auto-format ready took ${total.toFixed(1)} ms`);
+  } finally {
+    await worker.evaluate(() => globalThis.__ujTest.disableAutoFormat());
+  }
 });
 
 test('a full viewer session sends no requests outside navigated fixtures and extension URLs', async t => {
