@@ -5,7 +5,15 @@
   "description": "Unfold JSON: a fast, private, open-source JSON viewer for Chrome",
   "license": "MIT",
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:test": "node scripts/build.mjs --test",
+    "test:unit": "node --test test/unit",
+    "test:e2e": "npm run build:test && node --test --test-concurrency=1 test/e2e",
+    "test": "npm run test:unit && npm run test:e2e",
+    "lint": "node scripts/lint.mjs",
+    "package": "node scripts/package.mjs"
+  },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0"

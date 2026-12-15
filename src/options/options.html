@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfold JSON settings</title>
+  <link rel="stylesheet" href="extension-pages.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body class="uj-options-page">
+  <main>
+    <h1>Unfold JSON settings</h1>
+    <label class="uj-setting"><input type="checkbox" id="auto-format" disabled> Format JSON pages automatically</label>
+    <p>Chrome asks for access to websites so Unfold JSON can recognize JSON as pages open.</p>
+    <label class="uj-setting" for="theme">Theme
+      <select id="theme" disabled>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+    <p role="status" id="status"></p>
+    <a href="viewer.html">Open the local JSON viewer</a>
+  </main>
+</body>
+</html>

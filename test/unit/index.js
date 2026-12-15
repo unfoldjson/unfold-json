@@ -1,0 +1,8 @@
+// Entry point for the directory argument in `node --test test/unit`.
+import './parse.test.js';
+import './model.test.js';
+import './view.test.js';
+import './path.test.js';
+import './search.test.js';
+import './detect.test.js';
+import './features.test.js';
