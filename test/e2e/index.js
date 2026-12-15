@@ -2,3 +2,4 @@
 import './manifest.test.js';
 import './viewer.test.js';
 import './large-raw.test.js';
+import './sites.test.js';

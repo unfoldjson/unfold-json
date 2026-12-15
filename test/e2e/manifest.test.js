@@ -9,7 +9,10 @@ test('production manifest has the specified permissions and CSP without test hoo
   execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: repoRoot, stdio: 'inherit' });
   const dist = resolve(repoRoot, 'dist');
   const manifest = JSON.parse(await readFile(resolve(dist, 'manifest.json'), 'utf8'));
+  const pkg = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, '0.1.2');
+  assert.equal(manifest.version, pkg.version);
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
   assert.deepEqual(manifest.optional_host_permissions, ['<all_urls>']);
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
@@ -18,4 +21,10 @@ test('production manifest has the specified permissions and CSP without test hoo
     "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'self'");
   const background = await readFile(resolve(dist, manifest.background.service_worker), 'utf8');
   assert.doesNotMatch(background, /__ujTest/);
+});
+
+test('test manifest grants exactly the two HTTP fixture hosts', async () => {
+  execFileSync(process.execPath, ['scripts/build.mjs', '--test'], { cwd: repoRoot, stdio: 'inherit' });
+  const manifest = JSON.parse(await readFile(resolve(repoRoot, 'dist-test/manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
 });
