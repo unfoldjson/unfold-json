@@ -1,4 +1,4 @@
-import { chooseMode, FREE_MAX_BYTES, RAW_PREVIEW_BYTES } from '../core/limits.js';
+import { chooseMode, FREE_MAX_BYTES, maxTreeBytes, RAW_PREVIEW_BYTES } from '../core/limits.js';
 import { createView } from '../core/model.js';
 import { parseDocument } from '../core/parse.js';
 import { copyValue, formatPath, pathOf } from '../core/path.js';
@@ -71,9 +71,8 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
   const start = win.performance.now();
   const bytes = sourceBytes ?? byteLength(text);
   const mode = chooseMode(bytes, registry);
-  const hugeFile = mode === 'pro-huge' && registry.get('hugeFile');
-  if (typeof hugeFile === 'function') {
-    return hugeFile(container, { text, settings, onSettingsChange });
+  if (mode === 'pro-huge') {
+    return registry.get('hugeFile')(container, { text, settings, onSettingsChange });
   }
 
   const parsed = mode === 'tree' ? parseDocument(text) : null;
@@ -132,6 +131,9 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
   });
   const copyPath = button(commands, 'copy-path', 'Copy path', () => copy('path'));
   const copyValueButton = button(commands, 'copy-value', 'Copy value', () => copy('value'));
+  const tools = model ? registry?.get('tools') ?? [] : [];
+  const toolButtons = tools.map(tool => button(commands, tool.action, tool.label,
+    () => runAction(() => tool.run(toolContext(selected))), true));
   const themeButton = button(commands, 'theme', '', () => {
     theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
     applyTheme();
@@ -154,13 +156,19 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
   } else if (overCap) {
     const panel = element('div', root, { className: 'uj-message' });
     const size = (bytes / MIB).toFixed(1);
-    const limit = FREE_MAX_BYTES / MIB;
+    const limit = maxTreeBytes(registry);
     element('div', panel, {
       role: 'limit-message',
-      content: `This file is ${size} MB. Free opens files up to ${limit} MB; Unfold JSON Pro opens larger files.`,
+      content: limit > FREE_MAX_BYTES
+        ? `This file is ${size} MB. Unfold JSON Pro opens files up to ${limit / MIB} MB here.`
+        : `This file is ${size} MB. Free opens files up to ${FREE_MAX_BYTES / MIB} MB; Unfold JSON Pro opens larger files.`,
     });
     const actions = element('div', panel, { className: 'uj-controls' });
-    button(actions, 'get-pro', 'Get Pro');
+    const offer = registry?.get('proOffer');
+    if (offer) {
+      button(actions, 'get-pro', 'Get Pro', () => runAction(() => offer.buy()));
+      button(actions, 'enter-key', 'I have a key', () => runAction(() => offer.enterKey()));
+    }
     button(actions, 'show-preview', 'Show first 1 MB as text', () => setRaw(true));
   }
 
@@ -190,6 +198,7 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     for (const control of [expandButton, collapseButton, copyPath, copyValueButton, input]) {
       control.disabled = show || !view;
     }
+    updateTools();
     previous.disabled = next.disabled = show || !matches.length;
     if (show && rawText === undefined) {
       rawText = overCap ? rawPreview(text) : text;
@@ -214,6 +223,59 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
       status.textContent = compact ? 'Copied value as compact JSON' : `Copied ${kind}`;
     } catch {
       status.textContent = `Could not copy ${kind}`;
+    }
+  }
+
+  async function runAction(action) {
+    status.textContent = formatNote;
+    try {
+      await action();
+    } catch (error) {
+      status.textContent = error?.message ?? String(error);
+    }
+  }
+
+  function download(filename, mimeType, text) {
+    const link = doc.createElement('a');
+    const url = win.URL.createObjectURL(new win.Blob([text], { type: mimeType }));
+    try {
+      link.href = url;
+      link.download = filename;
+      link.hidden = true;
+      root.append(link);
+      link.click();
+    } finally {
+      link.remove();
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 0);
+    }
+  }
+
+  function toolContext(id) {
+    const type = model.type(id);
+    return {
+      path: formatPath(pathOf(model, id)),
+      json: () => type === 'string' ? JSON.stringify(model.value(id)) : copyValue(model, id).text,
+      isArray: type === 'array',
+      isObject: type === 'object',
+      childCount: model.childCount(id),
+      document: doc,
+      download,
+    };
+  }
+
+  function updateTools() {
+    if (!toolButtons.length) return;
+    const tree = root.dataset.view === 'tree';
+    const ctx = tree ? toolContext(selected) : undefined;
+    for (const [index, control] of toolButtons.entries()) {
+      control.hidden = !tree;
+      control.disabled = true;
+      if (!tree) continue;
+      try {
+        control.disabled = tools[index].available(ctx) !== true;
+      } catch (error) {
+        status.textContent = error?.message ?? String(error);
+      }
     }
   }
 
@@ -346,6 +408,7 @@ export function mountViewer(container, { text, sourceBytes, settings, onSettings
     nextRow?.setAttribute('aria-selected', 'true');
     updateActiveRow();
     status.textContent = formatNote;
+    updateTools();
   }
 
   function scrollToNode(id) {

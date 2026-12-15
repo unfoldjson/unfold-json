@@ -26,7 +26,7 @@ test('chooses tree through 20 MiB and opts into huge-file support above the limi
   registry.register('diff', {});
   assert.equal(chooseMode(FREE_MAX_BYTES + 1, registry), 'raw-too-large');
   assert.equal(chooseMode(25 * 1024 * 1024, registry), 'raw-too-large');
-  registry.register('hugeFile', {});
+  registry.register('hugeFile', () => {});
   assert.equal(chooseMode(FREE_MAX_BYTES + 1, registry), 'pro-huge');
   assert.equal(chooseMode(FREE_MAX_BYTES, registry), 'tree');
 });

@@ -37,7 +37,7 @@ async function run() {
   try {
     const settings = await chrome.storage.local.get({ theme: 'system' });
     const registry = createRegistry();
-    installPro(registry);
+    await installPro(registry, { surface: location.protocol === 'file:' ? 'local' : 'web' });
     const originalChildren = [...body.childNodes];
     body.replaceChildren();
     let inserted;

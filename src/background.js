@@ -1,3 +1,4 @@
+import { CHECKOUT_URL_PREFIX } from './core/actions.js';
 import { sanitizeSites } from './core/sites.js';
 
 const SCRIPT_ID = 'unfold-json-auto';
@@ -189,6 +190,22 @@ function syncRegistration() {
   queue(synchronize);
 }
 
+async function openRequestedPage({ type, hash, url }) {
+  if (type === 'unfold:open-options') {
+    if (typeof hash !== 'string' || !hash) {
+      await chrome.runtime.openOptionsPage();
+    } else {
+      const options = new URL(optionsUrl);
+      options.hash = hash;
+      await chrome.tabs.create({ url: options.href });
+    }
+  } else if (typeof url === 'string' && url.startsWith(CHECKOUT_URL_PREFIX)) {
+    await chrome.tabs.create({ url });
+  } else {
+    throw new Error('This URL cannot be opened.');
+  }
+}
+
 chrome.runtime.onInstalled.addListener(syncRegistration);
 chrome.runtime.onStartup.addListener(syncRegistration);
 chrome.permissions.onRemoved.addListener(syncRegistration);
@@ -201,6 +218,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.type === 'uj-insert-css' && sender.tab?.id !== undefined && sender.frameId === 0) {
     chrome.scripting.insertCSS({ target: { tabId: sender.tab.id }, files: css })
       .then(() => respond(true), () => respond(false));
+    return true;
+  }
+  if (message?.type === 'unfold:open-options' || message?.type === 'unfold:open-url') {
+    openRequestedPage(message).then(() => respond(), error => respond({ error: error.message }));
     return true;
   }
   if (sender.url !== optionsUrl && sender.url !== noticeUrl) return;

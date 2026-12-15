@@ -15,14 +15,20 @@ If toolbar injection fails on a file tab or a tab whose URL Chrome hides, the se
 
 ## Size limits and Pro seam
 
-The free viewer builds a tree for input up to 20 MiB measured in UTF-8 bytes. Larger inputs open a size-limit screen with an optional virtualized preview of up to 1,048,576 UTF-16 code units.
+The free viewer builds a tree for input up to 20 MiB measured in UTF-8 bytes. Larger inputs open a size-limit screen with an optional virtualized preview of the first MiB of UTF-8 text.
 
-`src/core/features.js` creates a registry of named implementations. Each viewer entry point calls `installPro(registry)` through the `@unfold/pro` alias. The production free build uses the no-op installer in `src/pro-stub/index.js`. A build using `node scripts/build.mjs --pro=/path/to/package` resolves that alias to the package's `index.js`.
+`src/core/features.js` creates a registry of named implementations. Before mounting, both viewer entry points await `installPro(registry, { surface })` through the `@unfold/pro` alias. The surface is `web` for HTTP and HTTPS tabs and `local` for file tabs and the extension's local viewer. The options page calls `mountProSettings(container)` with its initially hidden `#pro-settings` section. The free build uses the no-op hooks in `src/pro-stub/index.js`.
 
-Above 20 MiB, `chooseMode` uses the `hugeFile` registration to signal `pro-huge`. A callable registration receives `(container, { text, settings, onSettingsChange })` and returns a controller with `destroy()`. The free core includes the registry and seam.
+- `hugeFile` can provide `{ maxBytes }` to use the standard tree through that byte limit. Above the configured limit, the viewer shows the limit and the text preview. A legacy callable registration receives `(container, { text, settings, onSettingsChange })` for inputs above 20 MiB and returns a controller with `destroy()`.
+- `proOffer` provides `buy()` and `enterKey()` for the size-limit screen's **Get Pro** and **I have a key** buttons. The buttons appear only when that feature is registered.
+- `tools` supplies tree toolbar buttons with `action`, `label`, `available(ctx)`, and `run(ctx)`. The viewer checks availability for the current selection and reports tool errors in the status line. The context includes `path`, `json()`, `isArray`, `isObject`, `childCount`, `document`, and `download(filename, mimeType, text)`. Container serialization matches **Copy value** and retains original number text. Downloads use local Blob URLs.
 
-Reserved feature names are `hugeFile`, `jsonPathFilter`, `diff`, `convert`, `schema`, `typescriptTypes`, and `siteSettings`.
+`src/core/actions.js` supplies `openOptions(hash)` and `openCheckout(url)` for use on any extension surface. Both send runtime messages to the service worker, which opens settings or an allow-listed checkout URL in a browser tab.
+
+Other reserved feature names are `jsonPathFilter`, `diff`, `convert`, `schema`, `typescriptTypes`, and `siteSettings`.
 
 ## Build and verification
 
 esbuild creates the Manifest V3 extension bundles. The production manifest has no persistent host permission. The browser-test build adds loopback access and service-worker test hooks for simulating toolbar clicks and registering automatic formatting on local fixtures. Syntax and trust checks inspect built bundles and manifests.
+
+`node scripts/build.mjs --pro=/path/to/module --outdir=/path/to/output` resolves `@unfold/pro` to the supplied directory's `index.js` and writes the build to the selected output directory. Without `--outdir`, production and browser-test builds use `dist` and `dist-test`, respectively. Browser tests exercise the seam with fake modules under `test/fixtures`.
