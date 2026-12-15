@@ -343,7 +343,8 @@ test('10 MB JSON becomes ready quickly and stays virtualized during scrolling', 
   console.log(`10 MB scroll: max frame ${maxFrameTime.toFixed(1)} ms`);
   for (const { fraction, maxScroll, scrollTop, rowCount, firstId } of samples) {
     assert.ok(maxScroll > 0, 'expected a scrollable tree');
-    assert.ok(Math.abs(scrollTop - fraction * maxScroll) <= 1, `viewport did not reach ${fraction}`);
+    // Above 2^23 px, Chromium's float precision and pixel snapping can shift scrollTop by more than 1 px.
+    assert.ok(Math.abs(scrollTop - fraction * maxScroll) <= 2, `viewport did not reach ${fraction}`);
     assert.ok(rowCount > 0 && rowCount <= 300, `${rowCount} DOM rows at ${fraction}`);
     assert.ok(firstId, `missing rows at ${fraction}`);
   }
