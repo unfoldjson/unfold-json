@@ -34,6 +34,17 @@ async function openSession(t) {
   return { context, network, worker, page, url };
 }
 
+async function recordSampleRequests(context, page) {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  const requests = [];
+  // Playwright's page request event omits chrome-extension frame navigations.
+  cdp.on('Network.requestWillBeSent', ({ request }) => {
+    if (new URL(request.url).pathname === '/sample.json') requests.push([request.method, request.url]);
+  });
+  return requests;
+}
+
 test('welcome assets and unchanged permissions, CSP and version ship in the production build', async t => {
   const dist = join(await robustTemp(t), 'extension');
   execFileSync(process.execPath, ['scripts/build.mjs', '--outdir=' + dist],
@@ -133,12 +144,7 @@ test('Try it loads and renders only the bundled sample in the same tab without H
 
   const newTabs = [];
   context.on('page', tab => newTabs.push(tab));
-  const sampleRequests = [];
-  page.on('request', request => {
-    if (new URL(request.url()).pathname === '/sample.json') {
-      sampleRequests.push([request.method(), request.url()]);
-    }
-  });
+  const sampleRequests = await recordSampleRequests(context, page);
   await tryIt(page).click();
   await page.waitForURL(url('viewer.html?sample=welcome'));
   network.assertAllowed();
@@ -158,11 +164,8 @@ test('Try it loads and renders only the bundled sample in the same tab without H
 });
 
 test('other sample query values leave the standalone paste viewer available without loading a sample', async t => {
-  const { page, url } = await openSession(t);
-  const samples = [];
-  page.on('request', request => {
-    if (request.url() === url('sample.json')) samples.push(request.url());
-  });
+  const { context, page, url } = await openSession(t);
+  const samples = await recordSampleRequests(context, page);
   await page.goto(url('viewer.html?sample=other'));
   await page.locator('#paste').fill(rawJson);
   await page.getByRole('button', { name: 'View JSON', exact: true }).click();

@@ -68,3 +68,30 @@ fileInput.addEventListener('change', async () => {
     status.hidden = false;
   }
 });
+
+async function showWelcomeSample() {
+  const current = ++request;
+  source.open = false;
+  // The extension CSP allows same-origin frames and blocks connect requests.
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  frame.src = chrome.runtime.getURL('sample.json');
+  try {
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    document.body.append(frame);
+    const [settings] = await Promise.all([ready, loaded]);
+    if (current !== request) return;
+    const text = frame.contentDocument?.querySelector('pre')?.textContent;
+    if (!text) throw new Error('Sample document is empty.');
+    show(text, settings);
+  } catch {
+    if (current !== request) return;
+    source.open = true;
+    status.textContent = 'Could not open the sample.';
+    status.hidden = false;
+  } finally {
+    frame.remove();
+  }
+}
+
+if (new URLSearchParams(location.search).get('sample') === 'welcome') showWelcomeSample();

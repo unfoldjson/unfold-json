@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to Unfold JSON</title>
+  <link rel="stylesheet" href="extension-pages.css">
+  <script type="module" src="welcome.js"></script>
+</head>
+<body class="uj-welcome-page">
+  <main>
+    <h1>Unfold JSON is installed.</h1>
+    <p id="pin-status" role="status">
+      <span id="pin-instructions">Click the puzzle-piece icon in the Chrome toolbar, then click the pin next to Unfold JSON.</span>
+      <span id="pinned" hidden>Pinned</span>
+    </p>
+    <form action="viewer.html">
+      <button type="submit" class="uj-primary" name="sample" value="welcome">Try it with a sample</button>
+    </form>
+    <footer>
+      <p>Click the Unfold JSON icon to format JSON pages, or enable automatic formatting in Options.</p>
+      <a href="options.html">Options</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "orderId": "ORD-1042",
+  "placedAt": "2026-12-12T10:24:00Z",
+  "status": "shipped",
+  "customer": {
+    "name": "Ana Rivera",
+    "shippingAddress": {
+      "city": "Valencia",
+      "country": "ES",
+      "postalCode": "46001"
+    }
+  },
+  "items": [
+    { "sku": "NOTE-A5", "name": "A5 notebook", "quantity": 2, "unitPrice": 8.5 },
+    { "sku": "PEN-BLK", "name": "Black rollerball pen", "quantity": 1, "unitPrice": 4.25 }
+  ],
+  "totals": {
+    "currency": "EUR",
+    "subtotal": 21.25,
+    "shipping": 3.5,
+    "total": 24.75
+  },
+  "delivery": {
+    "method": "standard",
+    "estimatedArrival": "2026-12-17",
+    "deliveredAt": null
+  },
+  "gift": false
+}

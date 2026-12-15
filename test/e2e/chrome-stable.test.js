@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import {
   clickAction, generateLargeFixture, getTabId, inertPayloads, monitorCanary, paint, rawJson,
   recordRequests, repoRoot, robustAction as action, robustRole as role, robustRoot as root,
-  robustTemp, serveFixtures, viewerState,
+  robustTemp, serveFixtures, viewerState, waitForWelcome,
 } from './helpers.js';
 
 const executablePath = '/usr/bin/google-chrome-stable';
@@ -41,6 +41,7 @@ async function stableSession(t, fixtures = {}) {
     ?? await context.waitForEvent('serviceworker', { predicate: candidate => candidate.url() === workerUrl });
 
   const worker = await currentWorker();
+  await waitForWelcome(context);
   const network = recordRequests(context, server, { allowBrowserPages: true });
   t.after(() => network.assertAllowed());
   const page = await context.newPage();
