@@ -111,7 +111,7 @@ export function recordRequests(context, server, { allowBrowserPages = false } = 
   const browserRequests = [];
   const fixtureUrls = new Set();
   const fixtureOrigins = new Set();
-  const localFiles = new Set();
+  const localResources = new Set();
   const onRequest = request => browserRequests.push({
     method: request.method(),
     url: allowBrowserPages ? request.url().replace(/^view-source:/, '') : request.url(),
@@ -127,7 +127,7 @@ export function recordRequests(context, server, { allowBrowserPages = false } = 
     const nonExtensionRequests = requests.filter(({ url }) =>
       !url.startsWith('chrome-extension://')
       && !(allowBrowserPages && /^(chrome|chrome-untrusted):\/\//.test(url))
-      && !localFiles.has(url));
+      && !localResources.has(url));
     const outsideFixtureOrigins = nonExtensionRequests.filter(({ url }) =>
       !fixtureOrigins.has(new URL(url).origin));
     assert.deepEqual(outsideFixtureOrigins, [], 'observed requests outside the navigated fixture origins');
@@ -151,7 +151,11 @@ export function recordRequests(context, server, { allowBrowserPages = false } = 
     },
     allowLocalFile(url) {
       assert.equal(new URL(url).protocol, 'file:');
-      localFiles.add(url);
+      localResources.add(url);
+    },
+    allowBlobDownload(url) {
+      assert.equal(new URL(url).protocol, 'blob:');
+      localResources.add(url);
     },
     assertAllowed,
   };

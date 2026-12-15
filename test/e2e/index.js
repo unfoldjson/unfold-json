@@ -9,3 +9,4 @@ import './robust-interaction.test.js';
 import './robust-browser.test.js';
 import './robust-scale-files.test.js';
 import './chrome-stable.test.js';
+import './pro-seam.test.js';

@@ -11,3 +11,4 @@ import './sites.test.js';
 import './robust-detect.test.js';
 import './robust-parse.test.js';
 import './robust-source-model.test.js';
+import './pro-seam.test.js';

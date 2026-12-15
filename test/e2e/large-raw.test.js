@@ -267,27 +267,19 @@ async function checkOverCap(session, path, size, label, budget) {
     return !raw || (!raw.querySelector('.uj-raw-line') && raw.textContent.length === 0);
   }), 'the initial over-cap screen must leave Raw empty');
 
-  const getPro = viewer.locator('[data-action="get-pro"]');
-  assert.deepEqual(await getPro.evaluate(element => ({
-    tag: element.tagName,
-    href: element.hasAttribute('href'),
-    text: element.textContent.trim(),
-  })), { tag: 'BUTTON', href: false, text: 'Get Pro' });
+  assert.equal(await viewer.locator('[data-action="get-pro"], [data-action="enter-key"]').count(), 0);
   const url = page.url();
   const navigations = [];
   const newPages = [];
   page.on('framenavigated', frame => navigations.push(frame.url()));
   context.on('page', opened => newPages.push(opened.url()));
   const requestsBeforeClick = requests.length;
-  await getPro.click();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  assert.equal(page.url(), url);
-  assert.deepEqual(navigations, [], 'Get Pro must not navigate');
-  assert.deepEqual(newPages, [], 'Get Pro must not open another page');
-  assert.deepEqual(requests.slice(requestsBeforeClick), [], 'Get Pro must not request any URLs');
-  assert.equal(await viewer.getAttribute('data-state'), 'raw-too-large');
-
   await clickAndMeasure(viewer.locator('button[data-action="show-preview"]'), `${label} preview`, 1000);
+  assert.equal(page.url(), url);
+  assert.deepEqual(navigations, [], 'Preview must not navigate');
+  assert.deepEqual(newPages, [], 'Preview must not open another page');
+  assert.deepEqual(requests.slice(requestsBeforeClick), [], 'Preview must not request any URLs');
+  assert.equal(await viewer.getAttribute('data-state'), 'raw-too-large');
   assert.equal(await raw.isVisible(), true, 'preview must be visible after two animation frames');
   // The preview contract uses UTF-16 code units, equal to bytes in these ASCII fixtures.
   if (await raw.getAttribute('data-virtualized') === 'true') {
