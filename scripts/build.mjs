@@ -32,6 +32,7 @@ await Promise.all([
       background: 'src/background.js',
       options: 'src/options/options.js',
       'viewer-page': 'src/viewer/viewer-page.js',
+      welcome: 'src/welcome/welcome.js',
     },
     format: 'esm',
     outdir,
@@ -43,8 +44,10 @@ await Promise.all([
     format: 'iife',
     outfile: `${outdir}/${auto ? 'content-auto' : 'content'}.js`,
   })),
-  ...['viewer.css', 'extension-pages.css', 'options/options.html', 'viewer/viewer.html'].map(source =>
-    copyFile(`src/${source}`, `${outdir}/${source.split('/').at(-1)}`)),
+  ...[
+    'viewer.css', 'extension-pages.css', 'options/options.html', 'viewer/viewer.html',
+    'welcome/welcome.html', 'welcome/sample.json',
+  ].map(source => copyFile(`src/${source}`, `${outdir}/${source.split('/').at(-1)}`)),
   cp('icons', `${outdir}/icons`, { recursive: true }),
   writeFile(`${outdir}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n'),
 ]);

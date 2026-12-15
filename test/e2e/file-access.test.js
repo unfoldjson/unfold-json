@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { getServiceWorker, launchExtensionContext, rawJson, serveFixtures } from './helpers.js';
+import { getServiceWorker, launchExtensionContext, rawJson, serveFixtures, waitForWelcome } from './helpers.js';
 
 const note = '#file-access-note';
 const ready = '#unfold-json-root[data-state="ready"]';
@@ -24,6 +24,7 @@ async function openSession(t, allowFileAccess) {
   });
 
   context = await launchExtensionContext(profile);
+  await waitForWelcome(context);
   let worker = await getServiceWorker(context);
   const extensionId = new URL(worker.url()).hostname;
   if (!allowFileAccess) {

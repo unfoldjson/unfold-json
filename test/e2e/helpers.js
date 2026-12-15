@@ -57,6 +57,7 @@ export async function serveFixtures(t, extra = {}) {
 export async function launchExtension(t) {
   const context = await launchExtensionContext();
   t.after(() => context.close());
+  await waitForWelcome(context);
   return context;
 }
 
@@ -76,6 +77,15 @@ export async function getServiceWorker(context) {
   const isExtension = worker => worker.url().startsWith('chrome-extension://');
   return context.serviceWorkers().find(isExtension)
     ?? context.waitForEvent('serviceworker', { predicate: isExtension });
+}
+
+export async function waitForWelcome(context) {
+  const worker = await getServiceWorker(context);
+  const url = new URL('welcome.html', worker.url()).href;
+  const isWelcome = page => page.url() === url;
+  // Let the install tab take focus before the test opens its own foreground tab.
+  const page = context.pages().find(isWelcome) ?? await context.waitForEvent('page', { predicate: isWelcome });
+  await page.waitForLoadState();
 }
 
 export async function getTabId(worker, page) {
@@ -184,6 +194,7 @@ export async function robustLaunch(t, { dist = resolve(repoRoot, 'dist-test'), a
   context.setDefaultTimeout(5000);
   context.setDefaultNavigationTimeout(15_000);
   t.after(() => context.close());
+  await waitForWelcome(context);
   return context;
 }
 

@@ -11,3 +11,4 @@ import './robust-scale-files.test.js';
 import './chrome-stable.test.js';
 import './pro-seam.test.js';
 import './ux-review.test.js';
+import './welcome.test.js';

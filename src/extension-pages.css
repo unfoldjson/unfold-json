@@ -112,3 +112,27 @@ textarea { max-width: 100%; font-family: ui-monospace, monospace; }
 .uj-source-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .uj-local-page main { flex: 1; min-height: 0; }
 .uj-local-page #file-status { margin: 8px 16px; }
+.uj-welcome-page main {
+  max-width: 38rem;
+  margin: clamp(2.5rem, 11vh, 7rem) auto 2.5rem;
+  padding: 0 1.25rem;
+}
+.uj-welcome-page h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.uj-welcome-page h1::before {
+  content: "";
+  display: block;
+  width: 2rem;
+  height: 3px;
+  margin-bottom: 1.25rem;
+  background: var(--accent);
+}
+.uj-welcome-page #pin-status { margin: 1rem 0 1.5rem; }
+.uj-welcome-page #pinned { color: var(--success); }
+.uj-welcome-page button { padding: .55rem .85rem; }
+.uj-welcome-page footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.uj-welcome-page footer p { margin: 0 0 .5rem; }

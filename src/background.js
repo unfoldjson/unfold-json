@@ -207,6 +207,9 @@ async function openRequestedPage({ type, hash, url }) {
 }
 
 chrome.runtime.onInstalled.addListener(syncRegistration);
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'install') return chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(report);
+});
 chrome.runtime.onStartup.addListener(syncRegistration);
 chrome.permissions.onRemoved.addListener(syncRegistration);
 chrome.permissions.onAdded.addListener(syncRegistration);
