@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unfold JSON viewer</title>
+  <link rel="stylesheet" href="extension-pages.css">
+  <link rel="stylesheet" href="viewer.css">
+  <script type="module" src="viewer-page.js"></script>
+</head>
+<body class="uj-local-page">
+  <header>
+    <h1>Unfold JSON</h1>
+    <a href="options.html">Settings</a>
+  </header>
+  <details open id="source">
+    <summary>Paste JSON or open a file</summary>
+    <form id="paste-form">
+      <textarea id="paste" aria-label="JSON text" placeholder="Paste JSON here" spellcheck="false"></textarea>
+      <div class="uj-source-controls">
+        <button type="submit">View JSON</button>
+        <label>Open JSON file <input id="file" type="file" accept=".json,application/json"></label>
+      </div>
+    </form>
+  </details>
+  <p id="file-status" role="status" hidden></p>
+  <main id="viewer"></main>
+</body>
+</html>
