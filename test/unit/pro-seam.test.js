@@ -15,14 +15,20 @@ function mockChrome(t, api) {
   });
 }
 
-test('the public package and manifest both declare version 0.1.5', async () => {
-  const versions = await Promise.all(['package.json', 'src/manifest.json'].map(async path => {
-    const data = await readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
-    return [path, JSON.parse(data).version];
-  }));
-  assert.deepEqual(Object.fromEntries(versions), {
-    'package.json': '0.1.5',
-    'src/manifest.json': '0.1.5',
+test('the public package, lockfile and manifest declare version 0.1.6', async () => {
+  const paths = ['package.json', 'package-lock.json', 'src/manifest.json'];
+  const [pkg, lock, manifest] = await Promise.all(paths.map(async path =>
+    JSON.parse(await readFile(new URL(`../../${path}`, import.meta.url), 'utf8'))));
+  assert.deepEqual({
+    'package.json': pkg.version,
+    'package-lock.json': lock.version,
+    'package-lock.json root package': lock.packages[''].version,
+    'src/manifest.json': manifest.version,
+  }, {
+    'package.json': '0.1.6',
+    'package-lock.json': '0.1.6',
+    'package-lock.json root package': '0.1.6',
+    'src/manifest.json': '0.1.6',
   });
 });
 

@@ -25,6 +25,7 @@ const tools = [
   {
     action: 'fake-export',
     label: 'Fake export',
+    title: 'Export the selected array as JSON',
     available: ctx => ctx.isArray && ctx.childCount > 0,
     run: ctx => ctx.download('selection.json', 'application/json', recordContext(ctx)),
   },
@@ -76,6 +77,15 @@ export async function installPro(registry, env) {
 
 export function mountProSettings(container) {
   container.dataset.fakeProInitiallyHidden = String(container.hidden);
-  container.textContent = 'Fake Pro settings mounted';
+  const heading = container.ownerDocument.createElement('h2');
+  heading.textContent = 'Unfold JSON Pro';
+  const message = container.ownerDocument.createElement('p');
+  message.id = 'pro-message';
+  message.textContent = 'Fake Pro settings mounted';
+  const activate = container.ownerDocument.createElement('button');
+  activate.type = 'button';
+  activate.className = 'uj-primary';
+  activate.textContent = 'Activate';
+  container.append(heading, message, activate);
   container.hidden = false;
 }
